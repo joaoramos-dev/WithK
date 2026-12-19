@@ -4,7 +4,7 @@ Status: **implementada em 19/12/2026, aguardando sua validação**. Resultado: b
 
 Desvios do plano:
 - A solução usa `WithK.slnx`, o formato padrão do SDK 10, em vez de `WithK.sln`.
-- O commit de base `5cac051` ficou sem a UI do protótipo, perdida por falha de disco em C:.
+- A UI do protótipo nunca foi versionada: a regra `*.app` do `.gitignore` ignorava `src/WithK.App`, porque o Git no Windows não diferencia maiúsculas. A exceção `!/src/WithK.App/` foi adicionada nesta fase.
 - `WithK.Domain.Tests` e `WithK.Application.Tests` existem, mas ainda sem testes; o conteúdo chega nas Fases 03+.
 
 Objetivo: criar o esqueleto definitivo da solução (4 camadas + testes), a infraestrutura transversal e um shell WPF vazio. **Nenhuma funcionalidade de análise ou remoção nesta fase.**
