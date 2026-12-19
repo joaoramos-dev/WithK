@@ -1,0 +1,24 @@
+using Microsoft.Extensions.DependencyInjection;
+using WithK.App.Shell;
+using WithK.App.ViewModels;
+using WithK.Application.Abstractions;
+using WithK.Infrastructure;
+
+namespace WithK.App;
+
+/// <summary>Único ponto onde a UI conhece a camada de infraestrutura.</summary>
+public static class CompositionRoot
+{
+    public static ServiceProvider Build()
+    {
+        var services = new ServiceCollection();
+        services.AddWithKInfrastructure();
+
+        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<ShellWindow>();
+
+        var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        provider.GetRequiredService<IAppDataPaths>().EnsureCreated();
+        return provider;
+    }
+}

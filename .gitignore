@@ -425,6 +425,8 @@ test-results/
 # Mac bundle stuff
 *.dmg
 *.app
+# O Git no Windows ignora maiúsculas: sem esta exceção, *.app esconderia o projeto WithK.App.
+!/src/WithK.App/
 
 # content below from: https://github.com/github/gitignore/blob/master/Global/macOS.gitignore
 # General

@@ -1,0 +1,63 @@
+﻿using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using WithK.App.Shell;
+
+namespace WithK.App;
+
+public partial class App : System.Windows.Application
+{
+    private ServiceProvider? _services;
+    private ILogger<App>? _logger;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _services = CompositionRoot.Build();
+        _logger = _services.GetRequiredService<ILogger<App>>();
+        RegisterGlobalExceptionHandlers();
+
+        var version = typeof(App).Assembly.GetName().Version?.ToString() ?? "?";
+        AppLog.Started(_logger, version, Environment.ProcessId, Environment.IsPrivilegedProcess);
+
+        var window = _services.GetRequiredService<ShellWindow>();
+        MainWindow = window;
+        window.Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_logger != null)
+            AppLog.Stopped(_logger, e.ApplicationExitCode);
+        _services?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void RegisterGlobalExceptionHandlers()
+    {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (_logger != null)
+                AppLog.Unhandled(_logger, args.ExceptionObject as Exception, args.IsTerminating);
+        };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            if (_logger != null)
+                AppLog.UnobservedTask(_logger, args.Exception);
+            args.SetObserved();
+        };
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        if (_logger != null)
+            AppLog.UiException(_logger, e.Exception);
+        MessageBox.Show(
+            "Ocorreu um erro inesperado. Nenhuma operação em arquivos foi executada por causa dele.\n\n" + e.Exception.Message,
+            "WithK", MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
+    }
+}

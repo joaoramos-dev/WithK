@@ -1,0 +1,23 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using WithK.Application.Abstractions;
+using WithK.Infrastructure.Logging;
+
+namespace WithK.Infrastructure;
+
+public static class ServiceCollectionExtensions
+{
+    /// <summary>Registra as implementações Windows das portas da camada de aplicação.</summary>
+    public static IServiceCollection AddWithKInfrastructure(this IServiceCollection services)
+    {
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IAppDataPaths, AppDataPaths>();
+        services.AddLogging(b =>
+        {
+            b.SetMinimumLevel(LogLevel.Information);
+            b.Services.AddSingleton<ILoggerProvider, FileLoggerProvider>(sp =>
+                new FileLoggerProvider(sp.GetRequiredService<IAppDataPaths>(), sp.GetRequiredService<IClock>()));
+        });
+        return services;
+    }
+}

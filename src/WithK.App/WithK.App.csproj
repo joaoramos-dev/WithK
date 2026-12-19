@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>WithK</AssemblyName>
+    <RootNamespace>WithK.App</RootNamespace>
+    <!-- Necessário para o código gerado por LibraryImport (P/Invoke da barra de título escura). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WithK.Application\WithK.Application.csproj" />
+    <!-- Infrastructure só é usada na raiz de composição (App.xaml.cs / CompositionRoot). -->
+    <ProjectReference Include="..\WithK.Infrastructure\WithK.Infrastructure.csproj" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>
