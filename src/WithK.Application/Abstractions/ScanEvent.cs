@@ -1,0 +1,22 @@
+using WithK.Domain.Files;
+
+namespace WithK.Application.Abstractions;
+
+/// <summary>Evento emitido pelo scanner, na ordem em que a varredura acontece.</summary>
+public abstract record ScanEvent;
+
+/// <summary>A pasta começou a ser listada.</summary>
+public sealed record DirectoryEntered(string Path) : ScanEvent;
+
+public sealed record FileFound(FileEntry Entry) : ScanEvent;
+
+public sealed record IssueFound(ScanIssue Issue) : ScanEvent;
+
+/// <summary>Progresso real da varredura: contagens, sem percentual estimado.</summary>
+public readonly record struct ScanProgress(
+    long Files,
+    long Directories,
+    long Bytes,
+    long Issues,
+    string? CurrentDirectory,
+    TimeSpan Elapsed);

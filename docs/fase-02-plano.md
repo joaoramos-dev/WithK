@@ -1,6 +1,6 @@
 # WithK — Fase 02: Estrutura do projeto e infraestrutura
 
-Status: **implementada em 19/12/2026, aguardando sua validação**. Resultado: build sem avisos, 17 testes verdes (5 de arquitetura, 12 de infraestrutura) e app aberto sem elevação, com log gravado.
+Status: **implementada em 19/12/2026 e aprovada**. Resultado: build sem avisos, 17 testes verdes (5 de arquitetura, 12 de infraestrutura) e app aberto sem elevação, com log gravado.
 
 Desvios do plano:
 - A solução usa `WithK.slnx`, o formato padrão do SDK 10, em vez de `WithK.sln`.

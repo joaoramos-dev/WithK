@@ -54,6 +54,14 @@ public class LayerDependencyTests
     }
 
     [Fact]
+    public void Discovery_ports_expose_only_read_operations()
+    {
+        // Etapas 1–6 são somente leitura por construção (docs/fase-01-arquitetura.md §4).
+        Assert.Equal(["ScanAsync"], typeof(WithK.Application.Abstractions.IFileSystemScanner).GetMethods().Select(m => m.Name));
+        Assert.Equal(["Describe"], typeof(WithK.Application.Abstractions.IVolumeInfoProvider).GetMethods().Select(m => m.Name));
+    }
+
+    [Fact]
     public void Infrastructure_does_not_depend_on_ui()
     {
         var refs = ReferencesOf(typeof(WithK.Infrastructure.SystemClock).Assembly);

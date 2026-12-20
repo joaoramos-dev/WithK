@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
+using WithK.Application.Pipeline.Discovery;
 using WithK.Infrastructure;
 
 namespace WithK.App;
@@ -13,6 +14,7 @@ public static class CompositionRoot
     {
         var services = new ServiceCollection();
         services.AddWithKInfrastructure();
+        services.AddTransient<DiscoveryStage>();
 
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

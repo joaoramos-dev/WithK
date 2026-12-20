@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WithK.Application.Abstractions;
+using WithK.Infrastructure.FileSystem;
 using WithK.Infrastructure.Logging;
 
 namespace WithK.Infrastructure;
@@ -12,6 +13,8 @@ public static class ServiceCollectionExtensions
     {
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IAppDataPaths, AppDataPaths>();
+        services.AddSingleton<IFileSystemScanner, FileSystemScanner>();
+        services.AddSingleton<IVolumeInfoProvider, VolumeInfoProvider>();
         services.AddLogging(b =>
         {
             b.SetMinimumLevel(LogLevel.Information);
