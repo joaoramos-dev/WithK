@@ -2,11 +2,14 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Necessário para o código gerado por LibraryImport (P/Invoke em Windows/NativeFile.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\WithK.Application\WithK.Application.csproj" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
 
   <ItemGroup>

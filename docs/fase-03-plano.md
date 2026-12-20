@@ -1,6 +1,6 @@
 # WithK — Fase 03: Scanner e metadados
 
-Status: **implementada em 20/12/2026, aguardando sua validação**. Resultado: build sem avisos e 74 testes verdes (11 de Domain, 22 de Application, 6 de arquitetura, 35 de Infrastructure). 2 testes ficam ignorados por padrão: o de 1 milhão de itens (`WITHK_PERF=1`) e o de symlink (sem modo desenvolvedor).
+Status: **implementada em 20/12/2026 e aprovada**. Resultado: build sem avisos e 74 testes verdes (11 de Domain, 22 de Application, 6 de arquitetura, 35 de Infrastructure). 2 testes ficam ignorados por padrão: o de 1 milhão de itens (`WITHK_PERF=1`) e o de symlink (sem modo desenvolvedor).
 
 Medições (E:, NTFS, 4 workers):
 - 50 mil itens: varredura em 0,10 s (criação: 10 s).

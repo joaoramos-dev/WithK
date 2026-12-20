@@ -3,6 +3,7 @@ using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
 using WithK.Application.Pipeline.Discovery;
+using WithK.Application.Pipeline.Fingerprinting;
 using WithK.Infrastructure;
 
 namespace WithK.App;
@@ -15,6 +16,7 @@ public static class CompositionRoot
         var services = new ServiceCollection();
         services.AddWithKInfrastructure();
         services.AddTransient<DiscoveryStage>();
+        services.AddTransient<FingerprintStage>();
 
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

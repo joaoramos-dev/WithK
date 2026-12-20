@@ -2,11 +2,12 @@
 
 Aplicação desktop para Windows que analisa o armazenamento, identifica desperdício real de espaço e recomenda remoções explicáveis, com segurança acima do espaço recuperado.
 
-**Estado atual: Fase 03 (scanner e metadados).** Já existe a varredura somente leitura (etapa Discovery), ainda sem interface; o app não altera arquivos. Planejamento e decisões em [`docs/`](docs/):
+**Estado atual: Fase 04 (fingerprinting e duplicatas).** Já existem a varredura somente leitura (Discovery) e a confirmação de duplicatas por hash (Fingerprinting), ainda sem interface; o app não altera arquivos. Planejamento e decisões em [`docs/`](docs/):
 
 - [Fase 01: arquitetura, stack e planejamento](docs/fase-01-arquitetura.md) (aprovada)
 - [Fase 02: estrutura do projeto e infraestrutura](docs/fase-02-plano.md)
 - [Fase 03: scanner e metadados](docs/fase-03-plano.md)
+- [Fase 04: fingerprinting e duplicatas](docs/fase-04-plano.md)
 
 ## Stack
 

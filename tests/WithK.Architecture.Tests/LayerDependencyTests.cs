@@ -59,6 +59,8 @@ public class LayerDependencyTests
         // Etapas 1–6 são somente leitura por construção (docs/fase-01-arquitetura.md §4).
         Assert.Equal(["ScanAsync"], typeof(WithK.Application.Abstractions.IFileSystemScanner).GetMethods().Select(m => m.Name));
         Assert.Equal(["Describe"], typeof(WithK.Application.Abstractions.IVolumeInfoProvider).GetMethods().Select(m => m.Name));
+        Assert.Equal(["Read"], typeof(WithK.Application.Abstractions.IFileIdentityReader).GetMethods().Select(m => m.Name));
+        Assert.Equal(["HashAsync"], typeof(WithK.Application.Abstractions.IContentHasher).GetMethods().Select(m => m.Name));
     }
 
     [Fact]

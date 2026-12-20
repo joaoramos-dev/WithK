@@ -73,6 +73,29 @@ public sealed class SandboxBuilder : IDisposable
         return link;
     }
 
+    /// <summary>Cria um hardlink para um arquivo existente (não exige administrador). Retorna o caminho do link.</summary>
+    public string Hardlink(string relative, string target)
+    {
+        var link = PathOf(relative);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(link)!);
+        RunTool("cmd.exe", "/c", "mklink", "/H", link, target);
+        return link;
+    }
+
+    /// <summary>Cria um arquivo com o conteúdo exato informado e a idade (dias antes de <see cref="Now"/>).</summary>
+    public string FileWithBytes(string relative, byte[] content, int ageDays = 400)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var path = PathOf(relative);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        System.IO.File.WriteAllBytes(path, content);
+        var t = Now.UtcDateTime.AddDays(-ageDays);
+        System.IO.File.SetCreationTimeUtc(path, t);
+        System.IO.File.SetLastWriteTimeUtc(path, t);
+        System.IO.File.SetLastAccessTimeUtc(path, t);
+        return path;
+    }
+
     /// <summary>Cria um link simbólico de pasta; devolve null se o processo não tiver o privilégio necessário.</summary>
     public string? TrySymlinkDirectory(string relative, string target)
     {
@@ -102,7 +125,7 @@ public sealed class SandboxBuilder : IDisposable
         return dir;
     }
 
-    /// <summary>Foto do estado da árvore: caminho, tamanho, datas de criação e escrita, atributos. Não segue links.</summary>
+    /// <summary>Foto do estado da árvore: caminho, tamanho, datas de criação, escrita e último acesso (arquivos), atributos. Não segue links.</summary>
     public IReadOnlyList<string> Snapshot()
     {
         var lines = new List<string>();
@@ -114,7 +137,8 @@ public sealed class SandboxBuilder : IDisposable
             foreach (var info in new DirectoryInfo(dir).EnumerateFileSystemInfos())
             {
                 var length = info is FileInfo f ? f.Length : -1;
-                lines.Add($"{info.FullName}|{length}|{info.CreationTimeUtc.Ticks}|{info.LastWriteTimeUtc.Ticks}|{(int)info.Attributes}");
+                var access = info is FileInfo ? info.LastAccessTimeUtc.Ticks : 0; // pastas: a própria listagem pode atualizar
+                lines.Add($"{info.FullName}|{length}|{info.CreationTimeUtc.Ticks}|{info.LastWriteTimeUtc.Ticks}|{access}|{(int)info.Attributes}");
                 if (info is DirectoryInfo && (info.Attributes & FileAttributes.ReparsePoint) == 0 && !_deniedDirectories.Contains(info.FullName))
                     pending.Push(info.FullName);
             }
