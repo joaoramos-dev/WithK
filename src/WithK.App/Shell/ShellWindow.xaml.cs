@@ -1,7 +1,9 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Interop;
+using System.Windows.Media.Animation;
 using WithK.App.ViewModels;
 
 namespace WithK.App.Shell;
@@ -15,14 +17,28 @@ public partial class ShellWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         InitializeComponent();
-        SourceInitialized += (_, _) => UseDarkTitleBar();
+        if (!SystemParameters.HighContrast)
+            SourceInitialized += (_, _) => UseDarkTitleBar();
     }
 
-    /// <summary>Marca o item de navegação da página atual ao carregar.</summary>
-    private void NavItem_Loaded(object sender, RoutedEventArgs e)
+    /// <summary>Fechar no meio de uma análise a cancela e espera as leituras terminarem.</summary>
+    protected override async void OnClosing(CancelEventArgs e)
     {
-        if (sender is RadioButton rb && ReferenceEquals(rb.CommandParameter, _viewModel.Current))
-            rb.IsChecked = true;
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnClosing(e);
+        if (e.Cancel || !_viewModel.Analysis.IsRunning)
+            return;
+        e.Cancel = true;
+        await _viewModel.Analysis.StopAsync();
+        // Fora do evento atual: o WPF não aceita Close() enquanto ainda processa este fechamento.
+        await Dispatcher.InvokeAsync(Close);
+    }
+
+    private void Page_TargetUpdated(object? sender, DataTransferEventArgs e)
+    {
+        // Duração zero quando as animações do Windows estão desligadas (Design/Theme.cs).
+        if (FindResource("Motion.Normal") is Duration { HasTimeSpan: true, TimeSpan.Ticks: > 0 } duration)
+            Page.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, duration));
     }
 
     private void UseDarkTitleBar()

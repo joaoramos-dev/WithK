@@ -2,7 +2,10 @@
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using WithK.App.Design;
+using WithK.App.Services;
 using WithK.App.Shell;
+using WithK.Application.Abstractions;
 
 namespace WithK.App;
 
@@ -21,6 +24,10 @@ public partial class App : System.Windows.Application
 
         var version = typeof(App).Assembly.GetName().Version?.ToString() ?? "?";
         AppLog.Started(_logger, version, Environment.ProcessId, Environment.IsPrivilegedProcess);
+
+        Theme.Apply(Resources, SystemParameters.HighContrast, SystemParameters.ClientAreaAnimation);
+        if (_services.GetRequiredService<ILastAnalysisStore>().Load() is { } summary)
+            _services.GetRequiredService<AnalysisSession>().Restore(summary);
 
         var window = _services.GetRequiredService<ShellWindow>();
         MainWindow = window;

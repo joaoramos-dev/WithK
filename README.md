@@ -2,7 +2,7 @@
 
 Aplicação desktop para Windows que analisa o armazenamento, identifica desperdício real de espaço e recomenda remoções explicáveis, com segurança acima do espaço recuperado.
 
-**Estado atual: Fase 06 (classificação e risco).** Já existem a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados, ainda sem interface; o app não altera arquivos. Planejamento e decisões em [`docs/`](docs/):
+**Estado atual: Fase 07 (interface e dashboard).** A interface mostra o uso das unidades, executa a análise e lista os itens com o motivo de cada classificação. Por trás dela estão a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados. O app só lê: ainda não recomenda nem remove arquivos. Planejamento e decisões em [`docs/`](docs/):
 
 - [Fase 01: arquitetura, stack e planejamento](docs/fase-01-arquitetura.md) (aprovada)
 - [Fase 02: estrutura do projeto e infraestrutura](docs/fase-02-plano.md)
@@ -10,6 +10,7 @@ Aplicação desktop para Windows que analisa o armazenamento, identifica desperd
 - [Fase 04: fingerprinting e duplicatas](docs/fase-04-plano.md)
 - [Fase 05: aplicações e proteção](docs/fase-05-plano.md)
 - [Fase 06: classificação e risco](docs/fase-06-plano.md)
+- [Fase 07: interface e dashboard](docs/fase-07-plano.md)
 
 ## Stack
 
@@ -21,7 +22,7 @@ C# / .NET 10 (LTS) + WPF, Clean Architecture em 4 camadas.
 | `src/WithK.Application` | `net10.0` | Pipeline de análise, casos de uso e portas (`Abstractions/`) |
 | `src/WithK.Infrastructure` | `net10.0-windows` | Implementações Windows: relógio, pastas, log; depois scanner, Shell, Restart Manager, SQLite, quarentena |
 | `src/WithK.App` | `net10.0-windows` | Shell WPF (MVVM), design system em `Design/`, raiz de composição |
-| `tests/WithK.TestKit` | | `SandboxBuilder` (árvores de arquivos artificiais), `FakeClock` |
+| `tests/WithK.TestKit` | | `SandboxBuilder` (árvores de arquivos artificiais), `FakeSystem` (computador fictício em memória), `FakeClock` |
 | `tests/WithK.*.Tests` | | Testes por camada e testes de arquitetura |
 
 A direção das dependências (App → Application → Domain; Infrastructure implementa Application) é garantida por `tests/WithK.Architecture.Tests`.

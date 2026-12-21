@@ -23,12 +23,13 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
         ContextResult context,
         IReadOnlyList<MeasuredItem> measured,
         ClassificationOptions? options = null,
+        IProgress<UsageProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(discovery);
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(measured);
-        var run = new Run(discovery, fingerprint, context, measured, options ?? new ClassificationOptions(), volumes, usage, clock.UtcNow, cancellationToken);
+        var run = new Run(discovery, fingerprint, context, measured, options ?? new ClassificationOptions(), volumes, usage, progress, clock.UtcNow, cancellationToken);
         // Milhares de avaliações e consultas síncronas ao Windows: fora do thread da UI.
         return Task.Run(run.Execute, cancellationToken);
     }
@@ -41,6 +42,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
         ClassificationOptions options,
         IVolumeInfoProvider volumes,
         IFileUsageProbe usage,
+        IProgress<UsageProgress>? progress,
         DateTimeOffset now,
         CancellationToken ct)
     {
@@ -244,7 +246,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 var risks = others.Concat(RiskEngine.Factors(facts, item.Category, options.Thresholds, now)).DistinctBy(r => r.Code);
                 item = item with { Facts = facts, Risks = [.. risks] };
                 _items[n] = item with { RecoverableBytes = item.Confidence is null ? 0 : item.RecoverableBytes };
-                done++;
+                progress?.Report(new UsageProgress(++done, finalists.Count));
             }
             return (done, finalists.Count - done);
         }

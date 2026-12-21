@@ -1,0 +1,96 @@
+using WithK.Application.Abstractions;
+using WithK.Application.Analysis;
+using WithK.Domain.Classification;
+using WithK.Domain.Risk;
+using WithK.TestKit;
+
+namespace WithK.Application.Tests.Analysis;
+
+public class AnalysisRunnerTests
+{
+    private static readonly ScanRequest Profile = new([SyntheticSystem.Profile]);
+
+    [Fact]
+    public async Task Steps_run_in_order_and_counters_never_go_back()
+    {
+        var seen = new List<AnalysisProgress>();
+
+        await FakeSystem.Typical().CreateRunner().RunAsync(Profile, new SyncProgress<AnalysisProgress>(seen.Add));
+
+        Assert.Equal(Enum.GetValues<AnalysisStep>(), seen.Select(p => p.Step).Distinct());
+        foreach (var (before, after) in seen.Zip(seen.Skip(1)))
+        {
+            Assert.True(after.Step >= before.Step && after.Files >= before.Files && after.Bytes >= before.Bytes);
+            Assert.True(after.Step != before.Step || after.Done >= before.Done);
+        }
+    }
+
+    [Fact]
+    public async Task Summary_matches_the_items_and_never_counts_low_as_recoverable()
+    {
+        var report = await FakeSystem.Typical().CreateRunner().RunAsync(Profile);
+
+        long Sum(Confidence c) => report.Items.Where(i => i.Confidence == c).Sum(i => i.RecoverableBytes);
+        var s = report.Summary;
+        Assert.Equal((Sum(Confidence.High), Sum(Confidence.Moderate), Sum(Confidence.Low)), (s.HighBytes, s.ModerateBytes, s.LowBytes));
+        Assert.True(s is { HighBytes: > 0, ModerateBytes: > 0, LowBytes: > 0 }, s.ToString());
+        Assert.Equal(s.HighBytes + s.ModerateBytes, s.RecoverableBytes);
+        Assert.Equal(s.RecoverableBytes, s.Categories.Sum(c => c.RecoverableBytes));
+        Assert.Equal(s.LowBytes, s.Categories.Sum(c => c.ReviewBytes));
+        Assert.Equal(report.Items.Count(i => i.Confidence is null), s.ProtectedItems);
+        Assert.True(s.ProtectedItems > 0);
+        Assert.Equal(15, s.FileCount);
+        Assert.Contains(report.Items, i => i.Category == ItemCategory.Duplicate && i.DuplicateGroup is not null);
+        Assert.Equal(1, report.Gaps.Unread);
+        Assert.Single(report.Gaps.Samples);
+    }
+
+    [Theory]
+    [InlineData(AnalysisStep.SystemContext)]
+    [InlineData(AnalysisStep.Scan)]
+    [InlineData(AnalysisStep.Duplicates)]
+    [InlineData(AnalysisStep.Protection)]
+    [InlineData(AnalysisStep.Caches)]
+    [InlineData(AnalysisStep.Classification)]
+    public async Task Cancelling_in_any_step_throws_and_allows_a_new_run(AnalysisStep step)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var runner = FakeSystem.Typical().CreateRunner();
+        var progress = new SyncProgress<AnalysisProgress>(p =>
+        {
+            if (p.Step == step)
+                cancellation.Cancel();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunAsync(Profile, progress, cancellation.Token));
+
+        Assert.NotEmpty((await runner.RunAsync(Profile)).Items);
+    }
+
+    [Fact]
+    public async Task Only_one_run_at_a_time()
+    {
+        var release = new TaskCompletionSource();
+        var system = FakeSystem.Typical();
+        system.OnFile = () => release.Task.Wait(TimeSpan.FromSeconds(30));
+        var runner = system.CreateRunner();
+
+        var first = runner.RunAsync(Profile);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.RunAsync(Profile));
+        release.SetResult();
+
+        await first;
+    }
+
+    [Fact]
+    public async Task Groups_with_only_protected_files_are_not_read()
+    {
+        var system = new FakeSystem()
+            .Add(@"C:\Windows\a.log", 5_000_000, content: 1)
+            .Add(@"C:\Windows\b.log", 5_000_000, content: 1);
+
+        await system.CreateRunner().RunAsync(new ScanRequest([@"C:\"]));
+
+        Assert.Equal(0, system.HashCount);
+    }
+}

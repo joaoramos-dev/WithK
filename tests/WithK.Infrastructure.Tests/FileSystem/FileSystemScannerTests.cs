@@ -114,7 +114,7 @@ public class FileSystemScannerTests(ITestOutputHelper output)
         File.SetAttributes(s.PathOf("oculto.sys"), FileAttributes.Hidden | FileAttributes.System);
         s.Junction(@"a\link", outside.Root);
         s.Bulk("massa", 300, perDirectory: 50);
-        var before = await StableSnapshot(s);
+        var before = await s.StableSnapshotAsync();
 
         await new DiscoveryStage(new FileSystemScanner(), new FakeClock()).RunAsync(new ScanRequest([s.Root], maxParallelism: 4));
 
@@ -299,24 +299,6 @@ public class FileSystemScannerTests(ITestOutputHelper output)
 
         Assert.Equal(1_000_000, snapshot.FileCount);
         Assert.True(peakMb < 200, $"Pico de {peakMb:F1} MB.");
-    }
-
-    /// <summary>
-    /// O NTFS atualiza a data de escrita das pastas com atraso depois que os arquivos recém-criados são fechados.
-    /// Espera a árvore parar de mudar para a foto inicial não confundir isso com escrita do scanner.
-    /// </summary>
-    private static async Task<IReadOnlyList<string>> StableSnapshot(SandboxBuilder s)
-    {
-        var previous = s.Snapshot();
-        for (var i = 0; i < 25; i++)
-        {
-            await Task.Delay(200);
-            var current = s.Snapshot();
-            if (previous.SequenceEqual(current))
-                return current;
-            previous = current;
-        }
-        throw new InvalidOperationException("A sandbox não estabilizou em 5 s.");
     }
 
     private sealed class SyncProgress(Action<ScanProgress> report) : IProgress<ScanProgress>

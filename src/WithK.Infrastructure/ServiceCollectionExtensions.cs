@@ -5,6 +5,7 @@ using WithK.Infrastructure.Apps;
 using WithK.Infrastructure.FileSystem;
 using WithK.Infrastructure.Fingerprinting;
 using WithK.Infrastructure.Logging;
+using WithK.Infrastructure.Persistence;
 using WithK.Infrastructure.SystemContext;
 using WithK.Infrastructure.Windows;
 
@@ -24,6 +25,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISystemContextProvider, SystemContextProvider>();
         services.AddSingleton<IAppRuleSource, JsonAppRuleSource>();
         services.AddSingleton<IFileUsageProbe, FileUsageProbe>();
+        services.AddSingleton<IDriveSpaceProvider, DriveSpaceProvider>();
+        services.AddSingleton<IFileRevealer, FileRevealer>();
+        services.AddSingleton<ILastAnalysisStore, LastAnalysisStore>();
         services.AddLogging(b =>
         {
             b.SetMinimumLevel(LogLevel.Information);

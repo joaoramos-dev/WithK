@@ -147,6 +147,24 @@ public sealed class SandboxBuilder : IDisposable
         return lines;
     }
 
+    /// <summary>
+    /// O NTFS atualiza a data de escrita das pastas com atraso depois que os arquivos recém-criados são fechados.
+    /// Espera a árvore parar de mudar para a foto inicial não confundir isso com escrita do código testado.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> StableSnapshotAsync()
+    {
+        var previous = Snapshot();
+        for (var i = 0; i < 25; i++)
+        {
+            await Task.Delay(200);
+            var current = Snapshot();
+            if (previous.SequenceEqual(current))
+                return current;
+            previous = current;
+        }
+        throw new InvalidOperationException("A sandbox não estabilizou em 5 s.");
+    }
+
     public void Dispose()
     {
         foreach (var dir in _deniedDirectories)

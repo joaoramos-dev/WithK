@@ -5,29 +5,48 @@ namespace WithK.App.ViewModels;
 
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel()
+    private readonly ResultsViewModel _results;
+
+    [ObservableProperty]
+    private PageViewModel _current;
+
+    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history)
     {
-        Pages =
-        [
-            new PageViewModel("dashboard", "Visão geral", "Espaço da unidade, última análise e recomendações prioritárias. Disponível na Fase 07."),
-            new PageViewModel("analysis", "Análise", "Escolha de locais e progresso da varredura, sem percentual artificial. Disponível nas Fases 03 e 07."),
-            new PageViewModel("results", "Resultados", "Recomendações explicáveis por categoria e confiança. Disponível na Fase 08."),
-            new PageViewModel("history", "Histórico", "Operações registradas e restauração da quarentena. Disponível na Fase 10."),
-        ];
-        _current = Pages[0];
+        ArgumentNullException.ThrowIfNull(dashboard);
+        Analysis = analysis;
+        _results = results;
+        Pages = [dashboard, analysis, results, history];
+        foreach (var page in Pages)
+            page.NavigationRequested += (_, key) => Navigate(Pages.First(p => p.Key == key));
+        _current = dashboard;
+        dashboard.IsCurrent = true;
+        dashboard.OnActivated();
     }
 
     public IReadOnlyList<PageViewModel> Pages { get; }
 
-    [ObservableProperty]
-    private PageViewModel _current;
+    public AnalysisViewModel Analysis { get; }
 
     public string Version { get; } = "v" + (typeof(ShellViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
 
     [RelayCommand]
     private void Navigate(PageViewModel? page)
     {
-        if (page != null)
-            Current = page;
+        if (page is null)
+            return;
+        Current.IsCurrent = false;
+        Current = page;
+        page.IsCurrent = true;
+        page.OnActivated();
+    }
+
+    [RelayCommand]
+    private void OpenAnalysis() => Navigate(Analysis);
+
+    [RelayCommand]
+    private void Search()
+    {
+        Navigate(_results);
+        _results.RequestSearchFocus();
     }
 }

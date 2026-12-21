@@ -4,7 +4,7 @@
     <!--
         Tokens de design do WithK. Fonte única de cor, tipografia, espaçamento e raio.
         Direção: minimalista, técnica, neutra; um único acento; sem gradientes nem brilho.
-        Componentes que usam estes tokens chegam na Fase 07.
+        Todo par de texto e fundo tem contraste de pelo menos 4,5:1 (testado em TokenContrastTests).
     -->
 
     <!-- Cores: superfícies (do fundo para cima) -->
@@ -18,14 +18,18 @@
     <!-- Cores: texto -->
     <Color x:Key="Color.Text">#EDEEF0</Color>
     <Color x:Key="Color.TextSecondary">#9B9FA8</Color>
-    <Color x:Key="Color.TextTertiary">#6B6F78</Color>
+    <Color x:Key="Color.TextTertiary">#8B8F98</Color>
 
     <!-- Cores: acento e semântica (confiança/proteção) -->
-    <Color x:Key="Color.Accent">#6E7BF2</Color>
+    <Color x:Key="Color.Accent">#7F8BF5</Color>
+    <!-- Fundo do botão principal: mais escuro que o acento, para o texto branco ficar legível. -->
+    <Color x:Key="Color.AccentFill">#5560DC</Color>
+    <Color x:Key="Color.AccentFillHover">#4C56CB</Color>
+    <Color x:Key="Color.OnAccent">#FFFFFF</Color>
     <Color x:Key="Color.AccentMuted">#262A4A</Color>
     <Color x:Key="Color.Success">#4CC38A</Color>
     <Color x:Key="Color.Warning">#E8B449</Color>
-    <Color x:Key="Color.Danger">#E5484D</Color>
+    <Color x:Key="Color.Danger">#F0757A</Color>
     <Color x:Key="Color.Protected">#8E8CD8</Color>
 
     <SolidColorBrush x:Key="Brush.Bg" Color="{StaticResource Color.Bg}" />
@@ -38,6 +42,9 @@
     <SolidColorBrush x:Key="Brush.TextSecondary" Color="{StaticResource Color.TextSecondary}" />
     <SolidColorBrush x:Key="Brush.TextTertiary" Color="{StaticResource Color.TextTertiary}" />
     <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" />
+    <SolidColorBrush x:Key="Brush.AccentFill" Color="{StaticResource Color.AccentFill}" />
+    <SolidColorBrush x:Key="Brush.AccentFillHover" Color="{StaticResource Color.AccentFillHover}" />
+    <SolidColorBrush x:Key="Brush.OnAccent" Color="{StaticResource Color.OnAccent}" />
     <SolidColorBrush x:Key="Brush.AccentMuted" Color="{StaticResource Color.AccentMuted}" />
     <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" />
     <SolidColorBrush x:Key="Brush.Warning" Color="{StaticResource Color.Warning}" />
@@ -48,7 +55,7 @@
     <FontFamily x:Key="Font.Text">Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="Font.Display">Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas</FontFamily>
-    <sys:Double x:Key="FontSize.Caption">11</sys:Double>
+    <sys:Double x:Key="FontSize.Caption">12</sys:Double>
     <sys:Double x:Key="FontSize.Body">13</sys:Double>
     <sys:Double x:Key="FontSize.BodyLarge">14</sys:Double>
     <sys:Double x:Key="FontSize.Title">18</sys:Double>

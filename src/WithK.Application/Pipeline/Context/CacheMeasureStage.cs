@@ -25,7 +25,7 @@ public sealed record MeasuredItem(
 /// </summary>
 public sealed class CacheMeasureStage(IFileSystemScanner scanner)
 {
-    public async Task<IReadOnlyList<MeasuredItem>> RunAsync(DiscoverySnapshot discovery, ContextResult context, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<MeasuredItem>> RunAsync(DiscoverySnapshot discovery, ContextResult context, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(discovery);
         ArgumentNullException.ThrowIfNull(context);
@@ -36,12 +36,14 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
         var areas = context.CacheAreas.ToDictionary(a => a.Directory, StringComparer.OrdinalIgnoreCase);
         var items = new Dictionary<string, Accumulator>(StringComparer.OrdinalIgnoreCase);
 
+        long measured = 0;
         await foreach (var ev in scanner.ScanAsync(new ScanRequest([.. areas.Keys], exclusions: discovery.Exclusions), cancellationToken).ConfigureAwait(false))
         {
             switch (ev)
             {
                 case FileFound { Entry: var entry } when Locate(entry.FullPath) is { } item:
                     item.Add(entry, policy.Evaluate(entry));
+                    progress?.Report(++measured);
                     break;
                 // Parte não lida: a pasta nunca é tratada como parada.
                 case IssueFound { Issue: { Kind: not (ScanIssueKind.LinkNotFollowed or ScanIssueKind.CloudDirectoryNotEntered) } issue }

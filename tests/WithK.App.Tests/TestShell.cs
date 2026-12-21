@@ -1,0 +1,77 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using WithK.App.Services;
+using WithK.App.Shell;
+using WithK.App.ViewModels;
+using WithK.Application.Abstractions;
+using WithK.Application.Analysis;
+using WithK.TestKit;
+
+namespace WithK.App.Tests;
+
+/// <summary>ViewModels reais sobre o computador fictício.</summary>
+internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileRevealer, IDriveSpaceProvider
+{
+    public const long GB = 1024L * 1024 * 1024;
+
+    public TestShell(FakeSystem? system = null)
+    {
+        System = system ?? FakeSystem.Typical();
+        Results = new ResultsViewModel(Session, this);
+        Dashboard = new DashboardViewModel(Session, Results, this, System.Clock);
+        Analysis = new AnalysisViewModel(System.CreateRunner(), Session, this, this, new AnalysisDefaults(SyntheticSystem.Profile), NullLogger<AnalysisViewModel>.Instance);
+    }
+
+    public FakeSystem System { get; }
+
+    public AnalysisSession Session { get; } = new();
+
+    public ResultsViewModel Results { get; }
+
+    public DashboardViewModel Dashboard { get; }
+
+    public AnalysisViewModel Analysis { get; }
+
+    public AnalysisSummary? Saved { get; private set; }
+
+    public bool SaveFails { get; set; }
+
+    public string? NextFolder { get; set; }
+
+    public bool RevealWorks { get; set; } = true;
+
+    public List<string> Revealed { get; } = [];
+
+    public void Publish(AnalysisReport report) => Session.Publish(report, ResultItemViewModel.CreateAll(report.Items));
+
+    /// <summary>Janela real, fora da área visível e sem tomar o foco de quem está usando o computador.</summary>
+    public ShellWindow Open(double width = 1240, double height = 800)
+    {
+        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, new HistoryViewModel()))
+        {
+            WindowStartupLocation = global::System.Windows.WindowStartupLocation.Manual,
+            Left = -20_000,
+            Top = -20_000,
+            Width = width,
+            Height = height,
+            ShowActivated = false,
+            ShowInTaskbar = false,
+        };
+        window.Show();
+        return window;
+    }
+
+    AnalysisSummary? ILastAnalysisStore.Load() => Saved;
+
+    void ILastAnalysisStore.Save(AnalysisSummary summary) => Saved = SaveFails ? throw new IOException("disco cheio") : summary;
+
+    string? IFolderPicker.Pick(string title) => NextFolder;
+
+    Task<bool> IFileRevealer.RevealAsync(string path)
+    {
+        Revealed.Add(path);
+        return Task.FromResult(RevealWorks);
+    }
+
+    IReadOnlyList<DriveSpace> IDriveSpaceProvider.FixedDrives() =>
+        [new(@"C:\", "Sistema", 476 * GB, 38 * GB), new(@"E:\", null, 1863 * GB, 912 * GB)];
+}

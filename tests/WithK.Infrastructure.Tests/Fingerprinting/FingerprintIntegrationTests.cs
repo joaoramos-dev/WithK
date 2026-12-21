@@ -167,7 +167,7 @@ public class FingerprintIntegrationTests
         s.FileWithBytes(@"y\b.bin", content);
         s.FileWithBytes("pequeno1.bin", Pattern(70 * 1024, 1));
         s.FileWithBytes("pequeno2.bin", Pattern(70 * 1024, 1));
-        var before = await StableSnapshot(s);
+        var before = await s.StableSnapshotAsync();
 
         var (_, r) = await Analyze(s);
 
@@ -237,20 +237,6 @@ public class FingerprintIntegrationTests
         var r = new FileIdentityReader().Read(link);
         Assert.Null(r.Identity);
         Assert.Contains(r.Failure, new SkipReason?[] { SkipReason.ReparsePoint, SkipReason.AccessDenied });
-    }
-
-    private static async Task<IReadOnlyList<string>> StableSnapshot(SandboxBuilder s)
-    {
-        var previous = s.Snapshot();
-        for (var i = 0; i < 25; i++)
-        {
-            await Task.Delay(200);
-            var current = s.Snapshot();
-            if (previous.SequenceEqual(current))
-                return current;
-            previous = current;
-        }
-        throw new InvalidOperationException("A sandbox não estabilizou em 5 s.");
     }
 
     private sealed class SyncProgress(Action<FingerprintProgress> report) : IProgress<FingerprintProgress>

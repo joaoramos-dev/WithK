@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using WithK.Domain.Files;
 using WithK.Domain.Risk;
@@ -89,7 +90,7 @@ public static partial class ClassificationEngine
         if (f.InDownloads)
             Add(EvidenceCodes.Downloads, EvidenceFamily.Location, "Está em Downloads.");
         if (f.SizeBytes >= t.LargeBytes)
-            Add(EvidenceCodes.Large, EvidenceFamily.Size, $"Ocupa {f.SizeBytes / (1024 * 1024)} MB.");
+            Add(EvidenceCodes.Large, EvidenceFamily.Size, $"Ocupa {SizeText(f.SizeBytes)}.");
         if (f.IsDuplicate)
         {
             Add(EvidenceCodes.SameContent, EvidenceFamily.Content, "Conteúdo idêntico ao de outro arquivo (SHA-256).");
@@ -99,6 +100,10 @@ public static partial class ClassificationEngine
             Add(EvidenceCodes.NoOwner, EvidenceFamily.Association, "Não pertence a uma aplicação ou projeto conhecido.");
         return list;
     }
+
+    private static string SizeText(long bytes) => bytes >= 1L << 30
+        ? (bytes / (double)(1L << 30)).ToString("0.#", CultureInfo.GetCultureInfo("pt-BR")) + " GB"
+        : (bytes >> 20) + " MB";
 
     private static string KindText(FileKind kind) => kind switch
     {

@@ -1,0 +1,281 @@
+<UserControl x:Class="WithK.App.Views.ResultsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WithK.App.Design.Controls"
+             xmlns:vm="clr-namespace:WithK.App.ViewModels">
+    <UserControl.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseDetailsCommand}" />
+    </UserControl.InputBindings>
+    <UserControl.Resources>
+        <!-- Seta na coluna que está ordenando -->
+        <Style x:Key="SortIcon" TargetType="Path" BasedOn="{StaticResource Icon}">
+            <Setter Property="Margin" Value="2,-2,0,-2" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Setter Property="Data" Value="{StaticResource Icon.SortDown}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Descending}" Value="False">
+                    <Setter Property="Data" Value="{StaticResource Icon.SortUp}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SortIcon.Name" TargetType="Path" BasedOn="{StaticResource SortIcon}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Sort}" Value="{x:Static vm:ResultSort.Name}">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SortIcon.Confidence" TargetType="Path" BasedOn="{StaticResource SortIcon}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Sort}" Value="{x:Static vm:ResultSort.Confidence}">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SortIcon.Size" TargetType="Path" BasedOn="{StaticResource SortIcon}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Sort}" Value="{x:Static vm:ResultSort.Size}">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+            <Setter Property="Margin" Value="0,16,0,3" />
+        </Style>
+        <DataTemplate x:Key="TextRow">
+            <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="0,1" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sem lista -->
+        <Grid Margin="{StaticResource Pad.Page}" Visibility="{Binding HasReport, Converter={StaticResource Hidden}}">
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Headline}" VerticalAlignment="Top" />
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+                <TextBlock Text="{Binding EmptyTitle}" Style="{StaticResource Text.Section}" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Text.Body}" TextAlignment="Center" Margin="0,6,0,18" />
+                <Button Style="{StaticResource Button.Primary}" Content="Nova análise" Command="{Binding NewAnalysisCommand}" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Lista -->
+        <DockPanel x:Name="ListArea" Margin="32,28,20,0" SizeChanged="ListArea_SizeChanged" Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Headline}" />
+                <TextBlock Style="{StaticResource Text.Body}" Margin="0,4,0,16"><Run Text="{Binding CountText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding TotalText, Mode=OneWay}" /></TextBlock>
+                <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Tag="Buscar por nome ou local" AutomationProperties.Name="Buscar por nome ou local"
+                         Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" Margin="0,0,0,12" />
+                <ItemsControl ItemsSource="{Binding Categories}" Focusable="False" AutomationProperties.Name="Categoria">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Style="{StaticResource Chip}" GroupName="category" Content="{Binding Text}" IsChecked="{Binding IsSelected}"
+                                         Command="{Binding DataContext.SelectCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <WrapPanel>
+                    <ItemsControl ItemsSource="{Binding Confidences}" Focusable="False" AutomationProperties.Name="Confiança">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{StaticResource Chip}" GroupName="confidence" Content="{Binding Text}" IsChecked="{Binding IsSelected}"
+                                             Command="{Binding DataContext.SelectConfidenceCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <CheckBox Style="{StaticResource Chip}" IsChecked="{Binding ShowProtected}" AutomationProperties.Name="{Binding ProtectedText}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Lock}" Stroke="{StaticResource Brush.Protected}" Margin="0,-1,5,-1" />
+                            <TextBlock Text="{Binding ProtectedText}" />
+                        </StackPanel>
+                    </CheckBox>
+                </WrapPanel>
+
+                <!-- Cabeçalho: mesmas larguras das linhas, mais a barra de rolagem -->
+                <Grid Margin="12,10,24,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="3*" />
+                        <ColumnDefinition Width="{Binding ReasonWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <ColumnDefinition Width="{Binding CategoryWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <ColumnDefinition Width="108" />
+                        <ColumnDefinition Width="76" />
+                    </Grid.ColumnDefinitions>
+                    <Button Style="{StaticResource Button.Header}" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="{x:Static vm:ResultSort.Name}" AutomationProperties.Name="Ordenar por nome">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Nome e local" />
+                            <Path Style="{StaticResource SortIcon.Name}" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Grid.Column="1" Text="Motivo" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="Categoria" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                    <Button Grid.Column="3" Style="{StaticResource Button.Header}" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="{x:Static vm:ResultSort.Confidence}" AutomationProperties.Name="Ordenar por confiança">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Confiança" />
+                            <Path Style="{StaticResource SortIcon.Confidence}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="4" Style="{StaticResource Button.Header}" HorizontalAlignment="Right" Command="{Binding SortByCommand}" CommandParameter="{x:Static vm:ResultSort.Size}" AutomationProperties.Name="Ordenar por tamanho">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Tamanho" />
+                            <Path Style="{StaticResource SortIcon.Size}" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+                <Border Height="1" Background="{StaticResource Brush.Border}" />
+            </StackPanel>
+
+            <Grid>
+                <ListBox x:Name="List" Style="{StaticResource List}" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,4,0,8"
+                         AutomationProperties.Name="Itens encontrados">
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource List.Item}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:ResultItemViewModel}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="{Binding ReasonWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <ColumnDefinition Width="{Binding CategoryWidth, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                    <ColumnDefinition Width="108" />
+                                    <ColumnDefinition Width="76" />
+                                </Grid.ColumnDefinitions>
+                                <DockPanel Margin="0,0,16,0">
+                                    <Path x:Name="Kind" Style="{StaticResource Icon}" Data="{StaticResource Icon.File}" Stroke="{StaticResource Brush.TextTertiary}" Margin="0,0,10,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path, Mode=OneWay}" />
+                                        <TextBlock Text="{Binding Folder}" Style="{StaticResource Text.Path}" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Reason}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{Binding Reason}" />
+                                <TextBlock Grid.Column="2" Text="{Binding CategoryText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <c:ConfidenceMark x:Name="Mark" Level="{Binding ConfidenceLevel, Mode=OneWay}" Margin="0,0,8,0" />
+                                    <Path x:Name="Lock" Style="{StaticResource Icon}" Data="{StaticResource Icon.Lock}" Stroke="{StaticResource Brush.Protected}" Margin="-2,0,5,0" Visibility="Collapsed" />
+                                    <TextBlock x:Name="Level" Text="{Binding ConfidenceText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="4" Text="{Binding SizeText}" Style="{StaticResource Text.Base}" TextAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                                    <Setter TargetName="Kind" Property="Data" Value="{StaticResource Icon.Folder}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsBlocked}" Value="True">
+                                    <Setter TargetName="Mark" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="Lock" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Level" Property="Foreground" Value="{StaticResource Brush.Protected}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,56,0,0" Visibility="{Binding IsEmpty, Converter={StaticResource Visible}}">
+                    <TextBlock Text="Nenhum item com estes filtros" Style="{StaticResource Text.Section}" HorizontalAlignment="Center" />
+                    <Button Style="{StaticResource Button.Secondary}" Content="Limpar filtros" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Center" Margin="0,14,0,0" />
+                </StackPanel>
+            </Grid>
+        </DockPanel>
+
+        <!-- Detalhes -->
+        <Border Grid.Column="1" Width="{Binding DetailsWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1,0,0,0"
+                Visibility="{Binding HasSelection, Converter={StaticResource Visible}}">
+            <DockPanel DataContext="{Binding Selected}">
+                <DockPanel DockPanel.Dock="Top" Margin="20,22,14,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" VerticalAlignment="Top" ToolTip="Fechar (Esc)" AutomationProperties.Name="Fechar detalhes"
+                            Command="{Binding DataContext.CloseDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}" />
+                    </Button>
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Section}" TextWrapping="Wrap" Margin="0,5,8,0" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="20,12,20,18">
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Warning}" Margin="0,0,0,8"
+                               Text="{Binding DataContext.Message, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                               Visibility="{Binding DataContext.HasMessage, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}" />
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,10" Text="Confiança indica a força das evidências, não garantia de segurança." />
+                    <Button Style="{StaticResource Button.Secondary}" HorizontalAlignment="Stretch"
+                            Command="{Binding DataContext.RevealCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.External}" Margin="0,0,8,0" />
+                            <TextBlock Text="Mostrar no Explorer" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="20,2,16,0">
+                        <TextBlock Text="{Binding Folder}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Tamanho" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding SizeText}" Style="{StaticResource Text.Base}" Margin="0,3,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                <TextBlock Text="Categoria" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding CategoryText}" Style="{StaticResource Text.Base}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="{Binding ConfidenceLabel}" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding ConfidenceText}" Style="{StaticResource Text.Base}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Espaço potencialmente recuperável" Style="{StaticResource Label}" />
+                        <TextBlock Text="{Binding RecoverableText}" Style="{StaticResource Text.Body}" />
+                        <TextBlock Text="Conteúdo" Style="{StaticResource Label}" Visibility="{Binding IsFolder, Converter={StaticResource Visible}, FallbackValue=Collapsed}" />
+                        <TextBlock Text="{Binding ContentText}" Style="{StaticResource Text.Body}" Visibility="{Binding IsFolder, Converter={StaticResource Visible}, FallbackValue=Collapsed}" />
+                        <TextBlock Text="Última criação ou modificação" Style="{StaticResource Label}" />
+                        <TextBlock Text="{Binding ActivityText}" Style="{StaticResource Text.Body}" />
+                        <TextBlock Text="Evidências" Style="{StaticResource Label}" Visibility="{Binding Evidence.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+                        <ItemsControl ItemsSource="{Binding Evidence}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Check}" Stroke="{StaticResource Brush.TextTertiary}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                        <TextBlock Text="{Binding Text, Mode=OneWay}" Style="{StaticResource Text.Body}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Riscos e cuidados" Style="{StaticResource Label}" Visibility="{Binding Risks.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+                        <ItemsControl ItemsSource="{Binding Risks}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Alert}" Stroke="{StaticResource Brush.Warning}" VerticalAlignment="Top" Margin="0,1,8,0" />
+                                        <TextBlock Text="{Binding Text, Mode=OneWay}" Style="{StaticResource Text.Body}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Proteção" Style="{StaticResource Label}" />
+                        <TextBlock Text="{Binding ProtectionText}" Style="{StaticResource Text.Body}" />
+                        <TextBlock Text="Outras cópias" Style="{StaticResource Label}" Visibility="{Binding Copies.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+                        <ItemsControl ItemsSource="{Binding Copies}" ItemTemplate="{StaticResource TextRow}" Focusable="False" />
+                        <TextBlock Text="Outros caminhos dos mesmos dados" Style="{StaticResource Label}" Visibility="{Binding OtherPaths.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+                        <ItemsControl ItemsSource="{Binding OtherPaths}" ItemTemplate="{StaticResource TextRow}" Focusable="False" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,6 +1,6 @@
 # WithK — Fase 06: Classificação e risco
 
-Status: **implementada em 21/12/2026, aguardando sua validação**. Aprovada com as recomendações: cache de app desinstalado liberado com no máximo Moderada, `.exe` sempre protegido, limites de 30, 7 e 365 dias e 500 MB. Resultado: build sem avisos e 314 testes verdes em 3 execuções seguidas (155 de Domain, 52 de Application, 6 de arquitetura, 101 de Infrastructure). 2 testes continuam ignorados por padrão (1 milhão de itens e symlink).
+Status: **implementada em 21/12/2026 e aprovada**. Aprovada com as recomendações: cache de app desinstalado liberado com no máximo Moderada, `.exe` sempre protegido, limites de 30, 7 e 365 dias e 500 MB. Resultado: build sem avisos e 314 testes verdes em 3 execuções seguidas (155 de Domain, 52 de Application, 6 de arquitetura, 101 de Infrastructure). 2 testes continuam ignorados por padrão (1 milhão de itens e symlink).
 
 Desempenho: o teste de 1 milhão de itens levou 1,72 s, com pico de 17,1 MB, contra 1,09 s e 15,6 MB na Fase 03. Como a máquina estava mais lenta (a criação dos arquivos levou o dobro), as duas versões foram comparadas lado a lado, em Release: a coleta nova custa cerca de 45 ms por milhão de arquivos, perto de 4% da varredura (meta: até 15%), e em uma pasta real não houve diferença mensurável.
 

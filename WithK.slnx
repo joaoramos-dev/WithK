@@ -6,6 +6,7 @@
     <Project Path="src/WithK.Infrastructure/WithK.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/WithK.App.Tests/WithK.App.Tests.csproj" />
     <Project Path="tests/WithK.Application.Tests/WithK.Application.Tests.csproj" />
     <Project Path="tests/WithK.Architecture.Tests/WithK.Architecture.Tests.csproj" />
     <Project Path="tests/WithK.Domain.Tests/WithK.Domain.Tests.csproj" />

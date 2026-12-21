@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+using WithK.App.Services;
 using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
+using WithK.Application.Analysis;
 using WithK.Application.Pipeline.Classification;
 using WithK.Application.Pipeline.Context;
 using WithK.Application.Pipeline.Discovery;
@@ -23,6 +25,15 @@ public static class CompositionRoot
         services.AddTransient<CacheMeasureStage>();
         services.AddTransient<ClassificationStage>();
 
+        services.AddSingleton<AnalysisRunner>();
+
+        services.AddSingleton<AnalysisSession>();
+        services.AddSingleton<IFolderPicker, FolderPicker>();
+        services.AddSingleton(new AnalysisDefaults(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        services.AddSingleton<ResultsViewModel>();
+        services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<AnalysisViewModel>();
+        services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();
 

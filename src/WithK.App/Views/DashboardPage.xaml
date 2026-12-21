@@ -1,0 +1,145 @@
+<UserControl x:Class="WithK.App.Views.DashboardPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WithK.App.Design.Controls"
+             xmlns:vm="clr-namespace:WithK.App.ViewModels"
+             xmlns:views="clr-namespace:WithK.App.Views">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Grid Margin="{StaticResource Pad.Page}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1200" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="Nova análise" Command="{Binding NewAnalysisCommand}" />
+                <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Headline}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <!-- Unidades -->
+            <ItemsControl ItemsSource="{Binding DriveList}" Focusable="False" Margin="0,24,0,0">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DriveViewModel}">
+                        <StackPanel Margin="0,0,0,18">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Caption}" VerticalAlignment="Bottom">
+                                    <Run Text="{Binding UsedText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding TotalText, Mode=OneWay}" />
+                                </TextBlock>
+                                <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Drive}" Stroke="{StaticResource Brush.TextTertiary}" Margin="0,0,8,0" />
+                                <TextBlock Style="{StaticResource Text.Base}" TextTrimming="CharacterEllipsis">
+                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="   " /><Run Text="{Binding FreeText, Mode=OneWay}" Foreground="{StaticResource Brush.TextSecondary}" />
+                                </TextBlock>
+                            </DockPanel>
+                            <c:SegmentBar Margin="0,9,0,0" Maximum="{Binding Total, Mode=OneWay}" Value="{Binding Used, Mode=OneWay}" Fill="{StaticResource Brush.TextTertiary}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Sem análise -->
+            <Border Style="{StaticResource Card}" Padding="24,28" Margin="0,8,0,0" Visibility="{Binding HasSummary, Converter={StaticResource Hidden}}">
+                <StackPanel>
+                    <TextBlock Text="Nenhuma análise ainda" Style="{StaticResource Text.Section}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Margin="0,6,0,0" MaxWidth="560" HorizontalAlignment="Left"
+                               Text="A análise lê os locais que você escolher, identifica o que ocupa espaço e explica cada resultado. Nenhum arquivo é alterado e nada sai deste computador." />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Visibility="{Binding HasSummary, Converter={StaticResource Visible}}">
+                <!-- Números principais -->
+                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="24,20">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.7*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="1.2*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Text="Potencialmente recuperável" Style="{StaticResource Text.Caption}" />
+                            <TextBlock Text="{Binding RecoverableText}" Style="{StaticResource Text.Metric}" Margin="0,2,0,6" />
+                            <WrapPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
+                                    <c:ConfidenceMark Level="3" Margin="0,0,7,0" />
+                                    <TextBlock Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}"><Run Text="Alta " /><Run Text="{Binding HighText, Mode=OneWay}" /></TextBlock>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,16,4">
+                                    <c:ConfidenceMark Level="2" Margin="0,0,7,0" />
+                                    <TextBlock Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}"><Run Text="Moderada " /><Run Text="{Binding ModerateText, Mode=OneWay}" /></TextBlock>
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap"><Run Text="Fora deste total: " /><Run Text="{Binding LowText, Mode=OneWay}" /><Run Text=" em confiança baixa" /></TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                            <TextBlock Text="Arquivos encontrados" Style="{StaticResource Text.Caption}" />
+                            <TextBlock Text="{Binding FilesText}" Style="{StaticResource Text.MetricSmall}" Margin="0,6,0,4" />
+                            <TextBlock Text="{Binding BytesText}" Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Última análise" Style="{StaticResource Text.Caption}" />
+                            <TextBlock Text="{Binding LastText}" Style="{StaticResource Text.MetricSmall}" Margin="0,6,0,4" />
+                            <TextBlock Text="{Binding LastDetail}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding RootsText}" Style="{StaticResource Text.Path}" Margin="0,3,0,0" ToolTip="{Binding RootsText}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Margin="0,28,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="1.25*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Categorias -->
+                    <StackPanel>
+                        <TextBlock Text="Por categoria" Style="{StaticResource Text.Section}" Margin="0,0,0,8" />
+                        <ItemsControl ItemsSource="{Binding Categories}" Focusable="False" Margin="-8,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:CategoryViewModel}">
+                                    <Button Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Stretch" Padding="8,8"
+                                            Command="{Binding DataContext.OpenCategoryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding AccessibleName}">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding RecoverableText}" Style="{StaticResource Text.Base}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding ReviewText}" Style="{StaticResource Text.Caption}" Margin="8,0,10,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <c:SegmentBar Height="4" Margin="0,7,0,0" Maximum="{Binding Maximum, Mode=OneWay}" Value="{Binding Recoverable, Mode=OneWay}" Secondary="{Binding Review, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Nada a mostrar." Style="{StaticResource Text.Body}" Visibility="{Binding HasCategories, Converter={StaticResource Hidden}}" />
+                    </StackPanel>
+
+                    <!-- Maiores itens -->
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Maiores itens" Style="{StaticResource Text.Section}" />
+                        <TextBlock Text="Só confiança alta e moderada" Style="{StaticResource Text.Caption}" Margin="0,2,0,6" />
+                        <ItemsControl ItemsSource="{Binding TopItems}" Focusable="False" Margin="-8,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ResultItemViewModel}">
+                                    <Button Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Stretch" Padding="8,7"
+                                            Command="{Binding DataContext.OpenItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding AccessibleName}" ToolTip="{Binding Path, Mode=OneWay}">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource Text.Base}" VerticalAlignment="Center" MinWidth="64" TextAlignment="Right" />
+                                            <c:ConfidenceMark DockPanel.Dock="Right" Level="{Binding ConfidenceLevel, Mode=OneWay}" Margin="12,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Style="{StaticResource Text.Path}" Margin="0,1,0,0"><Run Text="{Binding CategoryText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Folder, Mode=OneWay}" /></TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding TopItemsMessage}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" Visibility="{Binding HasTopItems, Converter={StaticResource Hidden}}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

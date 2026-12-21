@@ -1,0 +1,70 @@
+using System.Globalization;
+using WithK.Domain.Classification;
+using WithK.Domain.Risk;
+
+namespace WithK.App.Design;
+
+/// <summary>Textos em português para números, datas e nomes de categorias. Independe do idioma do Windows.</summary>
+public static class Formatting
+{
+    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("pt-BR");
+    private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB", "PB"];
+
+    /// <summary>Mesma base do Explorer: 1 KB = 1.024 bytes.</summary>
+    public static string Size(long bytes)
+    {
+        double value = Math.Max(0, bytes);
+        var unit = 0;
+        // Passa de unidade antes de arredondar para 1.000 ou mais.
+        while (value >= 999.5 && unit < Units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+        return value.ToString(unit == 0 || value >= 99.95 ? "0" : "0.#", Culture) + "\u00A0" + Units[unit];
+    }
+
+    public static string Count(long value) => value.ToString("N0", Culture);
+
+    public static string Count(long value, string singular, string plural) => $"{Count(value)} {(value == 1 ? singular : plural)}";
+
+    public static string Elapsed(TimeSpan time) => time.TotalMinutes < 1
+        ? $"{Math.Max(0, (int)time.TotalSeconds)} s"
+        : time.TotalHours < 1 ? $"{(int)time.TotalMinutes} min {time.Seconds:00} s" : $"{(int)time.TotalHours} h {time.Minutes:00} min";
+
+    public static string Ago(DateTimeOffset when, DateTimeOffset now)
+    {
+        var age = now - when;
+        if (age.TotalMinutes < 1)
+            return "agora há pouco";
+        if (age.TotalHours < 1)
+            return "há " + Count((long)age.TotalMinutes, "minuto", "minutos");
+        if (age.TotalDays < 1)
+            return "há " + Count((long)age.TotalHours, "hora", "horas");
+        return age.TotalDays < 31 ? "há " + Count((long)age.TotalDays, "dia", "dias") : "em " + Date(when);
+    }
+
+    public static string Date(DateTimeOffset when) => when.ToLocalTime().ToString("d 'de' MMM 'de' yyyy", Culture);
+
+    public static string DateAndTime(DateTimeOffset when) => when.ToLocalTime().ToString("d 'de' MMM 'de' yyyy, HH:mm", Culture);
+
+    public static string Name(ItemCategory category) => category switch
+    {
+        ItemCategory.Temporary => "Temporários",
+        ItemCategory.Cache => "Cache",
+        ItemCategory.Orphan => "Órfãos",
+        ItemCategory.Residue => "Resíduos",
+        ItemCategory.Duplicate => "Duplicados",
+        ItemCategory.Old => "Antigos",
+        ItemCategory.Large => "Volumosos",
+        ItemCategory.AbandonedFolder => "Pastas abandonadas",
+        _ => "Outros",
+    };
+
+    public static string Name(Confidence confidence) => confidence switch
+    {
+        Confidence.High => "Alta",
+        Confidence.Moderate => "Moderada",
+        _ => "Baixa",
+    };
+}

@@ -2,10 +2,31 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace WithK.App.ViewModels;
 
-/// <summary>Página navegável do shell. Nesta fase todas são placeholders.</summary>
-public partial class PageViewModel(string key, string title, string description) : ObservableObject
+public enum PageKey
 {
-    public string Key { get; } = key;
+    Overview,
+    Analysis,
+    Results,
+    History,
+}
+
+/// <summary>Página navegável do shell.</summary>
+public abstract partial class PageViewModel(PageKey key, string title) : ObservableObject
+{
+    [ObservableProperty]
+    private bool _isCurrent;
+
+    public PageKey Key { get; } = key;
+
     public string Title { get; } = title;
-    public string Description { get; } = description;
+
+    /// <summary>Pedido para trocar de página; o shell atende.</summary>
+    public event EventHandler<PageKey>? NavigationRequested;
+
+    /// <summary>A página ficou visível.</summary>
+    public virtual void OnActivated()
+    {
+    }
+
+    protected void NavigateTo(PageKey key) => NavigationRequested?.Invoke(this, key);
 }

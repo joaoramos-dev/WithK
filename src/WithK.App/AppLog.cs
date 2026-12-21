@@ -19,4 +19,10 @@ internal static partial class AppLog
 
     [LoggerMessage(EventId = 12, Level = LogLevel.Error, Message = "Exceção não tratada na interface")]
     public static partial void UiException(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 20, Level = LogLevel.Error, Message = "A análise falhou")]
+    public static partial void AnalysisFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 21, Level = LogLevel.Warning, Message = "O resumo da análise não foi gravado")]
+    public static partial void SummaryNotSaved(ILogger logger, Exception exception);
 }

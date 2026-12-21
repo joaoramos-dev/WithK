@@ -15,6 +15,9 @@ public sealed record ClassificationOptions
     public TimeSpan UsageBudget { get; init; } = TimeSpan.FromSeconds(30);
 }
 
+/// <summary>Consultas de uso já feitas, de quantas estão previstas.</summary>
+public readonly record struct UsageProgress(int Done, int Total);
+
 public readonly record struct ItemTotal(long Items, long Bytes);
 
 /// <summary>

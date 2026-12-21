@@ -4,48 +4,75 @@
         xmlns:vm="clr-namespace:WithK.App.ViewModels"
         xmlns:views="clr-namespace:WithK.App.Views"
         Title="WithK"
-        Width="1200" Height="760" MinWidth="900" MinHeight="560"
+        Width="1240" Height="800" MinWidth="900" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Brush.Bg}"
         Foreground="{StaticResource Brush.Text}"
         FontFamily="{StaticResource Font.Text}"
         FontSize="{StaticResource FontSize.Body}"
-        UseLayoutRounding="True"
-        TextOptions.TextFormattingMode="Display">
+        UseLayoutRounding="True">
     <Window.Resources>
-        <DataTemplate DataType="{x:Type vm:PageViewModel}">
-            <views:PlaceholderPage />
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+            <views:DashboardPage />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AnalysisViewModel}">
+            <views:AnalysisPage />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ResultsViewModel}">
+            <views:ResultsPage />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+            <views:HistoryPage />
         </DataTemplate>
     </Window.Resources>
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding OpenAnalysisCommand}" />
+        <KeyBinding Key="F" Modifiers="Control" Command="{Binding SearchCommand}" />
+    </Window.InputBindings>
 
-    <Grid>
+    <Grid Background="{StaticResource Brush.Bg}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="208" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- Navegação lateral -->
         <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="12,18,12,14">
-                <StackPanel DockPanel.Dock="Top" Margin="10,0,10,22" Orientation="Horizontal">
-                    <Border Width="22" Height="22" CornerRadius="{StaticResource Radius.Medium}" Background="{StaticResource Brush.Accent}">
-                        <TextBlock Text="K" FontWeight="Bold" FontSize="12" Foreground="White"
+            <DockPanel Margin="12,20,12,14">
+                <StackPanel DockPanel.Dock="Top" Margin="10,0,10,24" Orientation="Horizontal">
+                    <Border Width="22" Height="22" CornerRadius="{StaticResource Radius.Medium}" Background="{StaticResource Brush.AccentFill}">
+                        <TextBlock Text="K" FontWeight="Bold" FontSize="12" Foreground="{StaticResource Brush.OnAccent}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <TextBlock Text="WithK" FontFamily="{StaticResource Font.Display}" FontSize="{StaticResource FontSize.BodyLarge}"
                                FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Style="{StaticResource Text.Caption}" Margin="10,0" />
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version, Mode=OneTime}" Style="{StaticResource Text.Caption}" Margin="10,0" />
 
-                <ItemsControl ItemsSource="{Binding Pages}" KeyboardNavigation.TabNavigation="Once">
+                <ItemsControl ItemsSource="{Binding Pages}" Focusable="False" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:PageViewModel}">
-                            <RadioButton Style="{StaticResource Nav.Item}" GroupName="nav" Content="{Binding Title}"
+                            <RadioButton Style="{StaticResource Nav.Item}" GroupName="nav" IsChecked="{Binding IsCurrent}"
                                          AutomationProperties.Name="{Binding Title}"
-                                         Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                         CommandParameter="{Binding}"
-                                         Loaded="NavItem_Loaded" />
+                                         Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                         CommandParameter="{Binding}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path x:Name="PageIcon" Data="{StaticResource Icon.Overview}" Style="{StaticResource Icon}" Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding Title}" />
+                                </StackPanel>
+                            </RadioButton>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Key}" Value="{x:Static vm:PageKey.Analysis}">
+                                    <Setter TargetName="PageIcon" Property="Data" Value="{StaticResource Icon.Analysis}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Key}" Value="{x:Static vm:PageKey.Results}">
+                                    <Setter TargetName="PageIcon" Property="Data" Value="{StaticResource Icon.Results}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Key}" Value="{x:Static vm:PageKey.History}">
+                                    <Setter TargetName="PageIcon" Property="Data" Value="{StaticResource Icon.History}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -53,6 +80,6 @@
         </Border>
 
         <!-- Conteúdo -->
-        <ContentControl Grid.Column="1" Content="{Binding Current}" Focusable="False" />
+        <ContentControl x:Name="Page" Grid.Column="1" Content="{Binding Current, NotifyOnTargetUpdated=True}" Focusable="False" TargetUpdated="Page_TargetUpdated" />
     </Grid>
 </Window>
