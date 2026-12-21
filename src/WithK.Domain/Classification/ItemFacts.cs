@@ -1,0 +1,75 @@
+using WithK.Domain.Files;
+using WithK.Domain.Protection;
+
+namespace WithK.Domain.Classification;
+
+public enum ItemKind
+{
+    File,
+
+    /// <summary>Pasta de cache reconhecida, medida arquivo a arquivo.</summary>
+    CacheFolder,
+
+    /// <summary>Pasta de primeiro nível em %TEMP%.</summary>
+    TemporaryFolder,
+
+    /// <summary>Pasta parada. Só informativa: nunca é selecionável.</summary>
+    Folder,
+}
+
+/// <summary>O arquivo está aberto por algum processo?</summary>
+public enum FileUsage
+{
+    /// <summary>Não consultado (item composto, sem relevância ou tempo esgotado).</summary>
+    NotChecked,
+
+    Free,
+    InUse,
+
+    /// <summary>A consulta falhou. Nunca é tratado como livre.</summary>
+    Unknown,
+}
+
+/// <summary>Fatos observados sobre um item, sem julgamento. Entrada única da classificação e do risco.</summary>
+public sealed record ItemFacts
+{
+    public required string Path { get; init; }
+
+    public required ItemKind Kind { get; init; }
+
+    public required ProtectionVerdict Verdict { get; init; }
+
+    public long SizeBytes { get; init; }
+
+    /// <summary>Atividade mais recente. Data inválida ou futura conta como recente.</summary>
+    public required DateTimeOffset ActivityUtc { get; init; }
+
+    /// <summary>Último acesso, só quando o volume o registra. Serve apenas para aumentar o risco.</summary>
+    public DateTimeOffset? LastAccessUtc { get; init; }
+
+    /// <summary>Atividade mais recente da pasta, só quando ela tem outros arquivos além deste.</summary>
+    public DateTimeOffset? FolderActivityUtc { get; init; }
+
+    public FileKind FileKind { get; init; }
+
+    /// <summary>Regra do próprio Windows para %TEMP%, e não cache de aplicação.</summary>
+    public bool IsTemporaryArea { get; init; }
+
+    public bool OwnerRunning { get; init; }
+
+    public bool InProject { get; init; }
+
+    public bool InDownloads { get; init; }
+
+    /// <summary>Conteúdo idêntico (SHA-256) a outro arquivo que ocupa espaço próprio.</summary>
+    public bool IsDuplicate { get; init; }
+
+    /// <summary>A cópia tomada como referência do grupo: não é tratada como excedente.</summary>
+    public bool IsReferenceCopy { get; init; }
+
+    public FileUsage Usage { get; init; }
+
+    public bool IsFromCatalog => Verdict.CatalogRuleId is not null;
+
+    public bool IsOrphanCache => Verdict.RuleId == ProtectionRules.OrphanCache;
+}

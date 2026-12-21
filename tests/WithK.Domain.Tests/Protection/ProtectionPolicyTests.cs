@@ -234,4 +234,19 @@ public class ProtectionPolicyTests
             Assert.True(v.IsProtected, $"{path} ({attributes}): {v}");
         }
     }
+
+    [Fact]
+    public void Cache_of_a_missing_app_is_released_only_when_the_app_list_is_complete()
+    {
+        var complete = Create() with { InstalledAppsComplete = true };
+        var v = Evaluate(Roaming + @"\App\Cache\f", complete);
+        Assert.False(v.IsProtected);
+        Assert.Equal((ProtectionRules.OrphanCache, "app"), (v.RuleId, v.CatalogRuleId));
+        AssertProtected(ProtectionRules.AppDataDefault, Evaluate(Roaming + @"\App\Cache\f", Create()));
+        // As demais proteções continuam vencendo.
+        AssertProtected(ProtectionRules.PersistentAppData, Evaluate(Roaming + @"\App\Cache\Login Data", complete));
+        AssertProtected(ProtectionRules.SensitiveType, Evaluate(Roaming + @"\App\Cache\a.db", complete));
+        AssertProtected(ProtectionRules.AppNeverTouch, Evaluate(Roaming + @"\App\Dados\f", complete));
+        AssertProtected(ProtectionRules.AppDataDefault, Evaluate(Roaming + @"\Desconhecido\Cache\f", complete));
+    }
 }

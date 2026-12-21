@@ -6,6 +6,7 @@ using WithK.Infrastructure.FileSystem;
 using WithK.Infrastructure.Fingerprinting;
 using WithK.Infrastructure.Logging;
 using WithK.Infrastructure.SystemContext;
+using WithK.Infrastructure.Windows;
 
 namespace WithK.Infrastructure;
 
@@ -22,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IContentHasher, ContentHasher>();
         services.AddSingleton<ISystemContextProvider, SystemContextProvider>();
         services.AddSingleton<IAppRuleSource, JsonAppRuleSource>();
+        services.AddSingleton<IFileUsageProbe, FileUsageProbe>();
         services.AddLogging(b =>
         {
             b.SetMinimumLevel(LogLevel.Information);

@@ -28,6 +28,8 @@ public sealed class SystemContextProvider(IAppDataPaths appData, IClock clock) :
         var folders = ReadFolders();
         cancellationToken.ThrowIfCancellationRequested();
         var apps = RegistryReaders.InstalledApps(folders.Windows, gaps);
+        var packages = ReadPackages(folders, gaps);
+        var appsComplete = gaps.Count == 0;
         var services = RegistryReaders.ServiceExecutables(folders.Windows, gaps);
         cancellationToken.ThrowIfCancellationRequested();
         var processes = ReadProcesses(gaps, cancellationToken);
@@ -40,7 +42,8 @@ public sealed class SystemContextProvider(IAppDataPaths appData, IClock clock) :
             ProtectedAreas = ReadProtectedAreas(folders, gaps),
             // O registro pode apontar por nome curto (8.3) ou junction; o scanner só vê o caminho real. Guarda os dois.
             InstalledApps = [.. apps.SelectMany(a => WithRealPath(a.Directory).Select(d => a with { Directory = d })).Distinct()],
-            Packages = ReadPackages(folders, gaps),
+            Packages = packages,
+            InstalledAppsComplete = appsComplete,
             Processes = processes,
             ServiceExecutables = [.. services.SelectMany(s => WithRealPath(s)).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)],
             SyncRoots = [.. syncRoots.SelectMany(r => WithRealPath(r.Path).OfType<string>().Select(p => r with { Path = p })).Distinct()],

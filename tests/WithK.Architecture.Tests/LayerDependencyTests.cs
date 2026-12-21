@@ -63,6 +63,7 @@ public class LayerDependencyTests
         Assert.Equal(["HashAsync"], typeof(WithK.Application.Abstractions.IContentHasher).GetMethods().Select(m => m.Name));
         Assert.Equal(["Capture"], typeof(WithK.Application.Abstractions.ISystemContextProvider).GetMethods().Select(m => m.Name));
         Assert.Equal(["Load"], typeof(WithK.Application.Abstractions.IAppRuleSource).GetMethods().Select(m => m.Name));
+        Assert.Equal(["Check"], typeof(WithK.Application.Abstractions.IFileUsageProbe).GetMethods().Select(m => m.Name));
     }
 
     [Fact]

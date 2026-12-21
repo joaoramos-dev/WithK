@@ -18,6 +18,9 @@ public sealed record ProtectionVerdict(ProtectionLevel Level, string RuleId, str
     /// <summary>Dado pessoal do usuário (Documentos, Imagens…): risco alto, nunca sugerido automaticamente.</summary>
     public bool IsUserData { get; init; }
 
+    /// <summary>Regra do catálogo que liberou o caminho (cache verificado ou de aplicação não encontrada).</summary>
+    public string? CatalogRuleId { get; init; }
+
     public bool IsProtected => Level == ProtectionLevel.Protected;
 
     public static ProtectionVerdict Protect(string ruleId, string reason, string? ownerApp = null) =>
@@ -40,6 +43,7 @@ public static class ProtectionRules
     public const string AppNeverTouch = "app-never-touch";
     public const string PersistentAppData = "persistent-appdata";
     public const string VerifiedCache = "verified-cache";
+    public const string OrphanCache = "orphan-cache";
     public const string AppDataDefault = "appdata-default";
     public const string UserDocuments = "user-documents";
     public const string Default = "default";

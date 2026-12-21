@@ -15,6 +15,20 @@ public readonly record struct FileEntry(
 {
     public string FullPath => Path.Join(Directory, Name);
 
+    /// <summary>
+    /// Atividade mais recente entre criação e modificação: um arquivo copiado ou extraído hoje mantém a data de
+    /// modificação antiga. Data inválida vira <see cref="DateTimeOffset.MaxValue"/>, tratada como recente.
+    /// O último acesso não entra porque o Windows pode não atualizá-lo.
+    /// </summary>
+    public DateTimeOffset ActivityUtc
+    {
+        get
+        {
+            var newest = CreatedUtc > LastWriteUtc ? CreatedUtc : LastWriteUtc;
+            return newest.Year < 1980 ? DateTimeOffset.MaxValue : newest;
+        }
+    }
+
     public EntryTraits Traits => EntryTraitsMapper.FromAttributes(Attributes);
 
     public bool IsCloudPlaceholder => CloudPlaceholderPolicy.IsPlaceholder(Attributes);

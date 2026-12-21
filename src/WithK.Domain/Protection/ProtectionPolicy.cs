@@ -17,6 +17,7 @@ public sealed class ProtectionPolicy
     private readonly List<(string Directory, string Label)> _runningDirectories;
     private readonly HashSet<string> _runningExecutables;
     private readonly List<AppRule> _recognized;
+    private readonly List<AppRule> _orphans;
     private readonly IReadOnlyList<AppRule> _allRules;
 
     public ProtectionPolicy(SystemSnapshot system, AppRuleCatalog catalog)
@@ -57,6 +58,7 @@ public sealed class ProtectionPolicy
 
         _allRules = catalog.Rules;
         _recognized = catalog.Rules.Where(r => r.IsRecognized(system)).ToList();
+        _orphans = system.InstalledAppsComplete ? catalog.Rules.Except(_recognized).ToList() : [];
     }
 
     /// <summary>Pastas usadas nas decisões (TEMP fica null se não parecer uma pasta temporária dedicada).</summary>
@@ -64,6 +66,27 @@ public sealed class ProtectionPolicy
 
     /// <summary>Regras do catálogo cujas aplicações foram reconhecidas neste sistema.</summary>
     public IReadOnlyList<AppRule> RecognizedRules => _recognized;
+
+    /// <summary>
+    /// Regras cujas aplicações não foram encontradas. Vazio se a lista de aplicações não foi lida por completo.
+    /// Seus caches são liberados com confiança limitada: um app portátil não aparece como instalado.
+    /// </summary>
+    public IReadOnlyList<AppRule> OrphanRules => _orphans;
+
+    /// <summary>Verdadeiro se a regra é a do próprio Windows para %TEMP%, e não a de uma aplicação.</summary>
+    public bool IsTemporaryRule(string ruleId) => FindRule(ruleId) is { Match.Os: true };
+
+    public AppRule? FindRule(string ruleId) => _allRules.FirstOrDefault(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Verdadeiro se existe área protegida, aplicação, processo ou pasta sincronizada em qualquer nível dentro da pasta.</summary>
+    public bool ContainsProtectedArea(string directory) =>
+        _areas.Select(a => a.Path)
+            .Concat(_appDirectories.Select(a => a.Directory))
+            .Concat(_runningDirectories.Select(r => r.Directory))
+            .Concat(_runningExecutables)
+            .Concat(_system.SyncRoots.Select(r => r.Path))
+            .Concat(_folders.AppDataRoots())
+            .Any(p => PathScope.IsSameOrUnder(p, directory));
 
     public ProtectionVerdict Evaluate(FileEntry entry) => Evaluate(entry.FullPath, entry.Attributes);
 
@@ -128,7 +151,13 @@ public sealed class ProtectionPolicy
         foreach (var rule in _recognized)
         {
             if (rule.Caches.Any(p => p.Contains(path, _folders)))
-                return ProtectionVerdict.Allow(ProtectionRules.VerifiedCache, $"Cache de {rule.Name}, por regra verificada.", rule.Name);
+                return ProtectionVerdict.Allow(ProtectionRules.VerifiedCache, $"Cache de {rule.Name}, por regra verificada.", rule.Name) with { CatalogRuleId = rule.Id };
+        }
+
+        foreach (var rule in _orphans)
+        {
+            if (rule.Caches.Any(p => p.Contains(path, _folders)))
+                return ProtectionVerdict.Allow(ProtectionRules.OrphanCache, $"Cache de {rule.Name}, aplicação não encontrada neste sistema.", rule.Name) with { CatalogRuleId = rule.Id };
         }
 
         if (appDataRoot is not null)

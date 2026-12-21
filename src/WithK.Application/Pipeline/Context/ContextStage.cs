@@ -9,27 +9,35 @@ using WithK.Domain.Protection;
 namespace WithK.Application.Pipeline.Context;
 
 /// <summary>
-/// Terceira etapa do pipeline: captura o contexto do sistema e anota cada candidato (maiores arquivos, duplicatas,
+/// Terceira etapa do pipeline: captura o contexto do sistema e anota cada candidato (maiores arquivos, tipos notáveis, duplicatas,
 /// hardlinks e grupos não verificados) com a decisão de proteção. Somente leitura.
 /// </summary>
 public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleSource appRules)
 {
     private const int CancellationCheckInterval = 256;
 
-    public Task<ContextResult> RunAsync(DiscoverySnapshot discovery, FingerprintResult? fingerprint = null, CancellationToken cancellationToken = default)
+    /// <summary>Captura o sistema e o catálogo antes da varredura.</summary>
+    public Task<PreparedContext> PrepareAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        var system = systemContext.Capture(cancellationToken);
+        var catalog = appRules.Load();
+        return new PreparedContext(system, catalog, new ProtectionPolicy(system, catalog));
+    }, cancellationToken);
+
+    public Task<ContextResult> RunAsync(DiscoverySnapshot discovery, FingerprintResult? fingerprint = null, PreparedContext? prepared = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(discovery);
         // Registro e lista de processos são síncronos: fora do thread da UI.
-        return Task.Run(() => Analyze(discovery, fingerprint, cancellationToken), cancellationToken);
+        return Task.Run(() => Analyze(discovery, fingerprint, prepared, cancellationToken), cancellationToken);
     }
 
-    private ContextResult Analyze(DiscoverySnapshot discovery, FingerprintResult? fingerprint, CancellationToken ct)
+    private ContextResult Analyze(DiscoverySnapshot discovery, FingerprintResult? fingerprint, PreparedContext? prepared, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
-        var system = systemContext.Capture(ct);
+        var system = prepared?.System ?? systemContext.Capture(ct);
         // Pastas com tag de nuvem vistas na varredura são protegidas mesmo que o provedor não esteja no registro.
         system = system with { SyncRoots = [.. system.SyncRoots, .. discovery.CloudDirectories.Select(d => new SyncRoot("provedor de nuvem", d))] };
-        var catalog = appRules.Load();
+        var catalog = prepared?.Catalog ?? appRules.Load();
         var policy = new ProtectionPolicy(system, catalog);
 
         var files = new Dictionary<string, AnnotatedFile>(StringComparer.OrdinalIgnoreCase);
@@ -50,7 +58,7 @@ public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleS
 
     private static IEnumerable<FileEntry> Candidates(DiscoverySnapshot discovery, FingerprintResult? fingerprint)
     {
-        var fromDiscovery = (IEnumerable<FileEntry>)discovery.LargestFiles;
+        var fromDiscovery = discovery.LargestFiles.Concat(discovery.Notable);
         if (fingerprint is null)
             return fromDiscovery;
         return fromDiscovery
@@ -62,7 +70,7 @@ public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleS
     private static List<CacheArea> FindCacheAreas(DiscoverySnapshot discovery, ProtectionPolicy policy, KnownFolders folders, CancellationToken ct)
     {
         var areas = new List<CacheArea>();
-        var patterns = policy.RecognizedRules.SelectMany(r => r.Caches.Select(p => (Rule: r, Pattern: p))).ToList();
+        var patterns = policy.RecognizedRules.Concat(policy.OrphanRules).SelectMany(r => r.Caches.Select(p => (Rule: r, Pattern: p))).ToList();
         var count = 0;
         foreach (var (directory, total) in discovery.Directories)
         {

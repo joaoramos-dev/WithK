@@ -38,6 +38,13 @@ public sealed record AppRule(
     IReadOnlyList<PathPattern> Caches,
     IReadOnlyList<PathPattern> NeverTouch)
 {
+    /// <summary>Algum processo da aplicação está em execução. Os nomes dos processos são sempre legíveis.</summary>
+    public bool IsRunning(SystemSnapshot system)
+    {
+        ArgumentNullException.ThrowIfNull(system);
+        return system.Processes.Any(p => Match.Processes.Any(n => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public bool IsRecognized(SystemSnapshot system)
     {
         ArgumentNullException.ThrowIfNull(system);

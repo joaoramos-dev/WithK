@@ -32,7 +32,7 @@ public class ContextStageTests
     private static Task<ContextResult> Run(DiscoverySnapshot discovery, FingerprintResult? fingerprint = null, bool installed = true, CancellationToken ct = default)
     {
         var fake = new FakeContext(SyntheticSystem.Create() with { InstalledApps = installed ? [new InstalledApp("App", null, null)] : [] });
-        return new ContextStage(fake, fake).RunAsync(discovery, fingerprint, ct);
+        return new ContextStage(fake, fake).RunAsync(discovery, fingerprint, cancellationToken: ct);
     }
 
     [Fact]

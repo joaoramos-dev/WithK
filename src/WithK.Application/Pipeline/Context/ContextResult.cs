@@ -14,6 +14,15 @@ public sealed record AnnotatedFile(FileEntry Entry, ProtectionVerdict Verdict);
 /// </summary>
 public sealed record CacheArea(string RuleId, string AppName, string Directory, DirectoryTotal Total);
 
+/// <summary>
+/// Sistema, catálogo e política capturados antes da varredura, para que ela já descarte candidatos protegidos.
+/// A etapa de contexto refaz a decisão com as pastas de nuvem encontradas.
+/// </summary>
+public sealed record PreparedContext(SystemSnapshot System, AppRuleCatalog Catalog, ProtectionPolicy Policy)
+{
+    public bool IsCandidate(FileEntry entry) => !Policy.Evaluate(entry).IsProtected;
+}
+
 /// <summary>Resultado da etapa Context Analysis. <see cref="Policy"/> avalia qualquer outro caminho sob a mesma foto do sistema.</summary>
 public sealed record ContextResult(
     SystemSnapshot System,

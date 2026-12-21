@@ -52,9 +52,10 @@ public class DiscoveryStageTests
     public async Task Directory_totals_roll_up_to_the_root()
     {
         var s = await Run(Tree());
-        Assert.Equal(new DirectoryTotal(600_100, 5, 3), s.Directories[Root]);
-        Assert.Equal(new DirectoryTotal(600_000, 4, 1), s.Directories[@"C:\r\a"]);
-        Assert.Equal(new DirectoryTotal(200_000, 2, 0), s.Directories[@"C:\r\a\b"]);
+        // A raiz tem uma parte sem permissão de leitura: nunca parece parada.
+        Assert.Equal(new DirectoryTotal(600_100, 5, 3) { NewestActivityUtc = DateTimeOffset.MaxValue }, s.Directories[Root]);
+        Assert.Equal(new DirectoryTotal(600_000, 4, 1) { NewestActivityUtc = FakeClock.DefaultStart }, s.Directories[@"C:\r\a"]);
+        Assert.Equal(new DirectoryTotal(200_000, 2, 0) { NewestActivityUtc = FakeClock.DefaultStart }, s.Directories[@"C:\r\a\b"]);
         Assert.Equal(new DirectoryTotal(0, 0, 0), s.Directories[@"C:\r\vazia"]);
     }
 
@@ -113,6 +114,55 @@ public class DiscoveryStageTests
         Assert.Equal(s.TotalBytes, last.Bytes);
         Assert.Equal(s.DirectoryCount, last.Directories);
         Assert.Null(last.CurrentDirectory);
+    }
+
+    [Fact]
+    public async Task Candidates_are_kept_by_kind_and_age_with_visible_cuts()
+    {
+        var old = FakeClock.DefaultStart.AddDays(-400);
+        var events = new List<ScanEvent> { new DirectoryEntered(Root) };
+        events.AddRange(Enumerable.Range(1, 10).Select(i => (ScanEvent)File(Root, $"{i}.log", i * 100)));
+        events.Add(new FileFound(File(Root, "velho.msi", 50).Entry with { CreatedUtc = old, LastWriteUtc = old }));
+        events.Add(File(Root, "comum.txt", 10));
+
+        var s = await Run(events, new DiscoveryOptions { CandidatesPerKind = 3, LargestFilesCount = 1 });
+
+        Assert.Equal(["10.log", "8.log", "9.log", "velho.msi"], s.Notable.Select(f => f.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(new CandidateCut(CandidateKind.Log, 3, 10), Assert.Single(s.Cuts));
+    }
+
+    [Fact]
+    public async Task Folder_activity_is_the_newest_below_it_and_unread_parts_never_look_idle()
+    {
+        var old = FakeClock.DefaultStart.AddDays(-900);
+        FileFound Old(string dir, string name) => new(File(dir, name, 1).Entry with { CreatedUtc = old, LastWriteUtc = old });
+        var s = await Run(
+        [
+            new DirectoryEntered(Root),
+            new DirectoryEntered(@"C:\r\parada"), Old(@"C:\r\parada", "a"),
+            new DirectoryEntered(@"C:\r\viva"), Old(@"C:\r\viva", "a"),
+            new DirectoryEntered(@"C:\r\viva\sub"), File(@"C:\r\viva\sub", "b", 1),
+            new DirectoryEntered(@"C:\r\negada"), Old(@"C:\r\negada", "a"),
+            new IssueFound(new ScanIssue(@"C:\r\negada\x", ScanIssueKind.AccessDenied, "negado")),
+            new DirectoryEntered(@"C:\r\vazia"),
+        ]);
+        Assert.Equal(old, s.Directories[@"C:\r\parada"].NewestActivityUtc);
+        Assert.Equal(FakeClock.DefaultStart, s.Directories[@"C:\r\viva"].NewestActivityUtc);
+        Assert.Equal(DateTimeOffset.MaxValue, s.Directories[@"C:\r\negada"].NewestActivityUtc);
+        Assert.Null(s.Directories[@"C:\r\vazia"].NewestActivityUtc);
+    }
+
+    [Fact]
+    public async Task Project_folders_are_found_by_markers_outside_node_modules()
+    {
+        var s = await Run(
+        [
+            new DirectoryEntered(Root),
+            new DirectoryEntered(@"C:\r\a"), new DirectoryEntered(@"C:\r\a\.git"),
+            new DirectoryEntered(@"C:\r\b"), File(@"C:\r\b", "package.json", 1),
+            new DirectoryEntered(@"C:\r\b\node_modules\x"), File(@"C:\r\b\node_modules\x", "package.json", 1),
+        ]);
+        Assert.Equal([@"C:\r\a", @"C:\r\b"], s.ProjectDirectories.Order());
     }
 
     /// <summary>IProgress síncrono: Progress&lt;T&gt; publicaria no pool e o teste correria antes.</summary>

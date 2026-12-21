@@ -65,6 +65,12 @@ public sealed record SystemSnapshot
 
     public IReadOnlyList<InstalledApp> InstalledApps { get; init; } = [];
 
+    /// <summary>
+    /// Verdadeiro só se a lista de aplicações e pacotes foi lida sem falhas. Sem isso, uma aplicação que não aparece
+    /// não pode ser considerada desinstalada.
+    /// </summary>
+    public bool InstalledAppsComplete { get; init; }
+
     public IReadOnlyList<AppPackage> Packages { get; init; } = [];
 
     public IReadOnlyList<RunningProcess> Processes { get; init; } = [];

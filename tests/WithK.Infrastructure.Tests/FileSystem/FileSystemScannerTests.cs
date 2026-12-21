@@ -271,7 +271,7 @@ public class FileSystemScannerTests(ITestOutputHelper output)
         Assert.Equal(DiscoveryStatus.Completed, snapshot.Status);
         Assert.Equal(50_000, snapshot.FileCount);
         Assert.Equal(52, snapshot.DirectoryCount); // raiz + "m" + 50 subpastas
-        Assert.Equal(new DirectoryTotal(0, 50_000, 51), snapshot.Directories[s.Root]);
+        Assert.Equal(new DirectoryTotal(0, 50_000, 51), snapshot.Directories[s.Root] with { NewestActivityUtc = null });
         Assert.Equal(0, snapshot.IssueCount);
     }
 

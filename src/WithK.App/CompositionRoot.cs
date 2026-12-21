@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
+using WithK.Application.Pipeline.Classification;
 using WithK.Application.Pipeline.Context;
 using WithK.Application.Pipeline.Discovery;
 using WithK.Application.Pipeline.Fingerprinting;
@@ -19,6 +20,8 @@ public static class CompositionRoot
         services.AddTransient<DiscoveryStage>();
         services.AddTransient<FingerprintStage>();
         services.AddTransient<ContextStage>();
+        services.AddTransient<CacheMeasureStage>();
+        services.AddTransient<ClassificationStage>();
 
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();

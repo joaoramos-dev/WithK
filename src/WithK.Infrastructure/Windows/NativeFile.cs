@@ -134,6 +134,19 @@ internal static partial class NativeFile
     /// </summary>
     internal static bool IsCloudTag(uint tag) => (tag & 0xFFFF_0FFF) == 0x9000_001A;
 
+    /// <summary>
+    /// FileProcessIdsUsingFileInformation: verdadeiro se algum processo tem o arquivo aberto para dados. Handles que só
+    /// leem atributos, como o desta consulta, não contam. Null se o volume não responder.
+    /// </summary>
+    internal static bool? IsOpenedByAnyProcess(SafeFileHandle handle)
+    {
+        const int Capacity = 512;
+        // NumberOfProcessIdsInList (com alinhamento) seguido dos identificadores.
+        var buffer = new long[1 + Capacity];
+        var status = NtQueryInformationFile(handle, new IntPtr[2], buffer, (uint)(buffer.Length * sizeof(long)), 47);
+        return status < 0 ? null : (uint)buffer[0] > 0;
+    }
+
     internal static SkipReason Classify(int error) => error switch
     {
         ErrorFileNotFound or ErrorPathNotFound => SkipReason.NotFound,
@@ -150,6 +163,9 @@ internal static partial class NativeFile
             return path;
         return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
     }
+
+    [LibraryImport("ntdll.dll")]
+    private static partial int NtQueryInformationFile(SafeFileHandle handle, [Out] IntPtr[] ioStatusBlock, [Out] long[] info, uint length, int infoClass);
 
     [LibraryImport("ntdll.dll")]
     private static partial sbyte RtlSetProcessPlaceholderCompatibilityMode(sbyte mode);
