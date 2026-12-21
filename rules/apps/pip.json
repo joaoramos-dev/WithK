@@ -1,0 +1,8 @@
+{
+  "id": "pip",
+  "name": "pip",
+  "version": 1,
+  "match": { "installed": ["Python "], "process": ["python"] },
+  "caches": ["%LOCALAPPDATA%\\pip\\Cache"],
+  "neverTouch": []
+}

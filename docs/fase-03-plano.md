@@ -2,6 +2,8 @@
 
 Status: **implementada em 20/12/2026 e aprovada**. Resultado: build sem avisos e 74 testes verdes (11 de Domain, 22 de Application, 6 de arquitetura, 35 de Infrastructure). 2 testes ficam ignorados por padrão: o de 1 milhão de itens (`WITHK_PERF=1`) e o de symlink (sem modo desenvolvedor).
 
+> Correção posterior: placeholders reais da nuvem não eram reconhecidos nesta fase. O defeito foi corrigido na [Fase 05](fase-05-plano.md).
+
 Medições (E:, NTFS, 4 workers):
 - 50 mil itens: varredura em 0,10 s (criação: 10 s).
 - 1 milhão de itens (1.000 pastas): varredura em 1,09 s, com pico de memória gerenciada de **15,6 MB** acima da base (meta: < 200 MB). A criação levou 3 min 6 s.

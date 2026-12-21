@@ -1,0 +1,18 @@
+{
+  "id": "edge",
+  "name": "Microsoft Edge",
+  "version": 1,
+  "match": { "installed": ["Microsoft Edge"], "process": ["msedge"] },
+  "caches": [
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache"
+  ],
+  "neverTouch": [
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Extensions",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Local Storage",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\IndexedDB",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Sessions",
+    "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Network"
+  ]
+}

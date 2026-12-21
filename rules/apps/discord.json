@@ -1,0 +1,12 @@
+{
+  "id": "discord",
+  "name": "Discord",
+  "version": 1,
+  "match": { "installed": ["Discord"], "process": ["Discord"] },
+  "caches": [
+    "%APPDATA%\\discord\\Cache",
+    "%APPDATA%\\discord\\Code Cache",
+    "%APPDATA%\\discord\\GPUCache"
+  ],
+  "neverTouch": ["%APPDATA%\\discord\\Local Storage", "%APPDATA%\\discord\\Network"]
+}

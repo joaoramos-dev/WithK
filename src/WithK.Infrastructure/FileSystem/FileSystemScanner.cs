@@ -4,6 +4,7 @@ using System.Security;
 using System.Threading.Channels;
 using WithK.Application.Abstractions;
 using WithK.Domain.Files;
+using WithK.Infrastructure.Windows;
 
 namespace WithK.Infrastructure.FileSystem;
 
@@ -43,6 +44,7 @@ public sealed class FileSystemScanner : IFileSystemScanner
     public async IAsyncEnumerable<ScanEvent> ScanAsync(ScanRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        NativeFile.EnsurePlaceholdersVisible();
         var output = Channel.CreateBounded<ScanEvent>(new BoundedChannelOptions(_capacity)
         {
             SingleReader = true,
@@ -76,7 +78,11 @@ public sealed class FileSystemScanner : IFileSystemScanner
             {
                 var issue = CheckRoot(root);
                 if (issue is null)
+                {
                     work.Enqueue(root);
+                    if (IsReparsePoint(root)) // passou em CheckRoot: só pode ser pasta de nuvem
+                        await output.WriteAsync(new CloudDirectoryEntered(root), ct).ConfigureAwait(false);
+                }
                 else
                     await output.WriteAsync(new IssueFound(issue), ct).ConfigureAwait(false);
             }
@@ -187,12 +193,19 @@ public sealed class FileSystemScanner : IFileSystemScanner
         }
 
         var path = Path.Join(dir, item.Name);
-        if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
-            return WriteAsync(output, new IssueFound(LinkIssue(path, item.Attributes)), ct);
-
-        if (!request.IsExcluded(path))
+        if (request.IsExcluded(path))
+            return ValueTask.CompletedTask;
+        if ((item.Attributes & FileAttributes.ReparsePoint) == 0)
+        {
             work.Enqueue(path);
-        return ValueTask.CompletedTask;
+            return ValueTask.CompletedTask;
+        }
+
+        // Só pastas de sincronização em nuvem são listadas; junctions, symlinks e montagens nunca são seguidos.
+        if (!IsCloudDirectory(path))
+            return WriteAsync(output, new IssueFound(LinkIssue(path, item.Attributes)), ct);
+        work.Enqueue(path);
+        return WriteAsync(output, new CloudDirectoryEntered(path), ct);
     }
 
     private static ScanIssue? CheckRoot(string root)
@@ -209,10 +222,25 @@ public sealed class FileSystemScanner : IFileSystemScanner
 
         if ((attributes & FileAttributes.Directory) == 0)
             return new ScanIssue(root, ScanIssueKind.IoError, "A raiz não é uma pasta.");
-        if ((attributes & FileAttributes.ReparsePoint) != 0)
+        if ((attributes & FileAttributes.ReparsePoint) != 0 && !IsCloudDirectory(root))
             return LinkIssue(root, attributes);
         return null;
     }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (Classify(ex) is not null)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A tag de reparse é lida pelo handle do próprio ponto de reparse: não segue o link nem dispara download.</summary>
+    private static bool IsCloudDirectory(string path) => NativeFile.ReadDirectoryReparseTag(path) is { } tag && NativeFile.IsCloudTag(tag);
 
     private static ScanIssue LinkIssue(string path, FileAttributes attributes) =>
         CloudPlaceholderPolicy.IsPlaceholder(attributes)

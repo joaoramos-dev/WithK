@@ -1,0 +1,8 @@
+{
+  "id": "spotify",
+  "name": "Spotify",
+  "version": 1,
+  "match": { "installed": ["Spotify"], "process": ["Spotify"] },
+  "caches": ["%LOCALAPPDATA%\\Spotify\\Data"],
+  "neverTouch": ["%LOCALAPPDATA%\\Spotify\\Storage", "%APPDATA%\\Spotify"]
+}

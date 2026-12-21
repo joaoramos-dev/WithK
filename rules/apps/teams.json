@@ -1,0 +1,15 @@
+{
+  "id": "teams",
+  "name": "Microsoft Teams",
+  "version": 1,
+  "match": { "process": ["ms-teams"], "package": ["MSTeams_8wekyb3d8bbwe"] },
+  "caches": [
+    "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\\Microsoft\\MSTeams\\EBWebView\\*\\Cache",
+    "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\\Microsoft\\MSTeams\\EBWebView\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalCache\\Microsoft\\MSTeams\\EBWebView\\*\\GPUCache"
+  ],
+  "neverTouch": [
+    "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\LocalState",
+    "%LOCALAPPDATA%\\Packages\\MSTeams_8wekyb3d8bbwe\\Settings"
+  ]
+}

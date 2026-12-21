@@ -25,6 +25,7 @@ public sealed class DiscoveryStage(IFileSystemScanner scanner, IClock clock)
         var lastReport = TimeSpan.Zero;
         string? current = null;
         var status = DiscoveryStatus.Completed;
+        var cloudDirectories = new List<string>();
 
         try
         {
@@ -39,6 +40,9 @@ public sealed class DiscoveryStage(IFileSystemScanner scanner, IClock clock)
                         break;
                     case FileFound f:
                         acc.AddFile(f.Entry);
+                        break;
+                    case CloudDirectoryEntered c:
+                        cloudDirectories.Add(c.Path);
                         break;
                     case IssueFound i:
                         acc.AddIssue(i.Issue);
@@ -59,7 +63,7 @@ public sealed class DiscoveryStage(IFileSystemScanner scanner, IClock clock)
 
         watch.Stop();
         progress?.Report(acc.Progress(null, watch.Elapsed));
-        return acc.Build(status, started, watch.Elapsed);
+        return acc.Build(status, started, watch.Elapsed) with { CloudDirectories = cloudDirectories };
     }
 
     private sealed class Accumulator(ScanRequest request, DiscoveryOptions options)

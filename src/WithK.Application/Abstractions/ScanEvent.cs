@@ -20,3 +20,6 @@ public readonly record struct ScanProgress(
     long Issues,
     string? CurrentDirectory,
     TimeSpan Elapsed);
+
+/// <summary>Pasta de sincronização em nuvem (tag de reparse de nuvem) que será listada, sem abrir arquivos.</summary>
+public sealed record CloudDirectoryEntered(string Path) : ScanEvent;

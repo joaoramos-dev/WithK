@@ -48,4 +48,8 @@ public sealed record DiscoverySnapshot(
     IReadOnlyList<FileEntry> LargestFiles,
     IReadOnlyList<SizeGroup> SizeGroups,
     IReadOnlyList<ScanIssue> Issues,
-    long IssueCount);
+    long IssueCount)
+{
+    /// <summary>Pastas de sincronização em nuvem que foram listadas (sem ler conteúdo). Tudo dentro delas é protegido.</summary>
+    public IReadOnlyList<string> CloudDirectories { get; init; } = [];
+}

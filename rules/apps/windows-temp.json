@@ -1,0 +1,8 @@
+{
+  "id": "windows-temp",
+  "name": "Temporários do Windows",
+  "version": 1,
+  "match": { "os": true },
+  "caches": ["%TEMP%"],
+  "neverTouch": []
+}

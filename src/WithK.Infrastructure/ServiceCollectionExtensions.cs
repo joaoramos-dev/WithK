@@ -1,9 +1,11 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WithK.Application.Abstractions;
+using WithK.Infrastructure.Apps;
 using WithK.Infrastructure.FileSystem;
 using WithK.Infrastructure.Fingerprinting;
 using WithK.Infrastructure.Logging;
+using WithK.Infrastructure.SystemContext;
 
 namespace WithK.Infrastructure;
 
@@ -18,6 +20,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IVolumeInfoProvider, VolumeInfoProvider>();
         services.AddSingleton<IFileIdentityReader, FileIdentityReader>();
         services.AddSingleton<IContentHasher, ContentHasher>();
+        services.AddSingleton<ISystemContextProvider, SystemContextProvider>();
+        services.AddSingleton<IAppRuleSource, JsonAppRuleSource>();
         services.AddLogging(b =>
         {
             b.SetMinimumLevel(LogLevel.Information);

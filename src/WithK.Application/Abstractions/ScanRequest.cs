@@ -1,3 +1,5 @@
+using WithK.Domain.Files;
+
 namespace WithK.Application.Abstractions;
 
 /// <summary>Locais a varrer. Raízes contidas em outras raízes são descartadas para não contar arquivos duas vezes.</summary>

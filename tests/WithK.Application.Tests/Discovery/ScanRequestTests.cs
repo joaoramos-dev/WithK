@@ -1,4 +1,5 @@
 using WithK.Application.Abstractions;
+using WithK.Domain.Files;
 
 namespace WithK.Application.Tests.Discovery;
 

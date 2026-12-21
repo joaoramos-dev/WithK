@@ -1,4 +1,4 @@
-namespace WithK.Application.Abstractions;
+namespace WithK.Domain.Files;
 
 /// <summary>Comparação de caminhos do Windows (sem diferenciar maiúsculas), respeitando fronteiras de pasta.</summary>
 public static class PathScope

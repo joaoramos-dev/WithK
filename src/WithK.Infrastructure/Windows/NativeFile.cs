@@ -27,6 +27,8 @@ internal static partial class NativeFile
     private const uint FlagOpenReparsePoint = 0x0020_0000;
     private const uint FlagOpenNoRecall = 0x0010_0000;
     private const uint FlagSequentialScan = 0x0800_0000;
+    private const uint FlagBackupSemantics = 0x0200_0000; // necessário para abrir pastas
+    private const sbyte ExposePlaceholders = 2; // PHCM_EXPOSE_PLACEHOLDERS
 
     private enum InfoClass
     {
@@ -36,9 +38,28 @@ internal static partial class NativeFile
         FileIdInfo = 18,
     }
 
+    private static readonly Lazy<bool> PlaceholdersVisible = new(() =>
+    {
+        // Devolve o modo anterior ou um valor negativo em caso de erro.
+        return RtlSetProcessPlaceholderCompatibilityMode(ExposePlaceholders) >= 0
+            && RtlQueryProcessPlaceholderCompatibilityMode() == ExposePlaceholders;
+    });
+
+    /// <summary>
+    /// Por padrão o Windows disfarça placeholders de nuvem como arquivos comuns para processos .NET: sem tag de reparse
+    /// nem atributos de recall. Sem esta chamada, um arquivo só na nuvem pareceria local e poderia ser baixado ao ser lido.
+    /// Vale para o processo inteiro. Se falhar, a análise não pode começar.
+    /// </summary>
+    internal static void EnsurePlaceholdersVisible()
+    {
+        if (!PlaceholdersVisible.Value)
+            throw new PlatformNotSupportedException("O Windows não permitiu identificar arquivos que estão só na nuvem; a análise não é segura.");
+    }
+
     /// <summary>Abre o arquivo ou devolve null com o código de erro Win32.</summary>
     internal static SafeFileHandle? Open(string path, uint access, bool sequential, out int error)
     {
+        EnsurePlaceholdersVisible();
         var flags = FlagOpenReparsePoint | FlagOpenNoRecall | (sequential ? FlagSequentialScan : 0);
         var handle = CreateFile(ToWin32Path(path), access, ShareAll, IntPtr.Zero, OpenExisting, flags, IntPtr.Zero);
         if (!handle.IsInvalid)
@@ -91,6 +112,28 @@ internal static partial class NativeFile
         return SetFileTime(handle, IntPtr.Zero, ref keep, IntPtr.Zero);
     }
 
+    /// <summary>
+    /// Tag de reparse de uma pasta, lida pelo handle aberto sobre o próprio ponto de reparse
+    /// (OPEN_REPARSE_POINT, sem seguir o link e sem acionar o provedor de nuvem). Null se não der para abrir.
+    /// </summary>
+    internal static uint? ReadDirectoryReparseTag(string path)
+    {
+        EnsurePlaceholdersVisible();
+        using var handle = CreateFile(ToWin32Path(path), FileReadAttributes, ShareAll, IntPtr.Zero, OpenExisting,
+            FlagOpenReparsePoint | FlagOpenNoRecall | FlagBackupSemantics, IntPtr.Zero);
+        if (handle.IsInvalid)
+            return null;
+        if (!GetFileInformationByHandleEx(handle, InfoClass.FileAttributeTagInfo, out FileAttributeTag tag, (uint)Marshal.SizeOf<FileAttributeTag>()))
+            return null;
+        return (tag.FileAttributes & (uint)FileAttributes.ReparsePoint) != 0 ? tag.ReparseTag : 0;
+    }
+
+    /// <summary>
+    /// IO_REPARSE_TAG_CLOUD (0x9000001A) e as variantes CLOUD_1 a CLOUD_F (0x9000101A a 0x9000F01A), usadas pela
+    /// Cloud Files API (OneDrive e outros). Os bits 12 a 15 distinguem as variantes.
+    /// </summary>
+    internal static bool IsCloudTag(uint tag) => (tag & 0xFFFF_0FFF) == 0x9000_001A;
+
     internal static SkipReason Classify(int error) => error switch
     {
         ErrorFileNotFound or ErrorPathNotFound => SkipReason.NotFound,
@@ -107,6 +150,12 @@ internal static partial class NativeFile
             return path;
         return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
     }
+
+    [LibraryImport("ntdll.dll")]
+    private static partial sbyte RtlSetProcessPlaceholderCompatibilityMode(sbyte mode);
+
+    [LibraryImport("ntdll.dll")]
+    private static partial sbyte RtlQueryProcessPlaceholderCompatibilityMode();
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial SafeFileHandle CreateFile(string fileName, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);

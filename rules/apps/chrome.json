@@ -1,0 +1,18 @@
+{
+  "id": "chrome",
+  "name": "Google Chrome",
+  "version": 1,
+  "match": { "installed": ["Google Chrome"], "process": ["chrome"] },
+  "caches": [
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache"
+  ],
+  "neverTouch": [
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Extensions",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Local Storage",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\IndexedDB",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Sessions",
+    "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Network"
+  ]
+}

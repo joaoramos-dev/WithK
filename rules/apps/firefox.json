@@ -1,0 +1,11 @@
+{
+  "id": "firefox",
+  "name": "Mozilla Firefox",
+  "version": 1,
+  "match": { "installed": ["Mozilla Firefox"], "process": ["firefox"] },
+  "caches": [
+    "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2",
+    "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\startupCache"
+  ],
+  "neverTouch": ["%APPDATA%\\Mozilla\\Firefox"]
+}

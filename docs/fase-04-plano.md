@@ -1,6 +1,8 @@
 # WithK — Fase 04: Fingerprinting e duplicatas
 
-Status: **implementada em 20/12/2026, aguardando sua validação**. Aprovada com as três recomendações: preservar o último acesso, mínimo de 64 KB, não hashear unidades de rede ou removíveis. Resultado: build sem avisos e 98 testes verdes em 3 execuções seguidas (15 de Domain, 30 de Application, 6 de arquitetura, 47 de Infrastructure). 2 testes continuam ignorados por padrão (1 milhão de itens e symlink).
+Status: **implementada em 20/12/2026 e aprovada**. Aprovada com as três recomendações: preservar o último acesso, mínimo de 64 KB, não hashear unidades de rede ou removíveis. Resultado: build sem avisos e 98 testes verdes em 3 execuções seguidas (15 de Domain, 30 de Application, 6 de arquitetura, 47 de Infrastructure). 2 testes continuam ignorados por padrão (1 milhão de itens e symlink).
+
+> Correção posterior: placeholders reais da nuvem não eram reconhecidos nesta fase. O defeito foi corrigido na [Fase 05](fase-05-plano.md).
 
 Verificado nesta máquina: o rastreamento de último acesso está ligado (`DisableLastAccess = 2`) e uma leitura comum atualiza a data. Por isso o teste de "zero escrita", que inclui o último acesso, prova de fato que a suspensão via `SetFileTime(-1)` funciona.
 

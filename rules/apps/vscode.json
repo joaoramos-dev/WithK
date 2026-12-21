@@ -1,0 +1,14 @@
+{
+  "id": "vscode",
+  "name": "Visual Studio Code",
+  "version": 1,
+  "match": { "installed": ["Microsoft Visual Studio Code"], "process": ["Code"] },
+  "caches": [
+    "%APPDATA%\\Code\\Cache",
+    "%APPDATA%\\Code\\CachedData",
+    "%APPDATA%\\Code\\CachedExtensionVSIXs",
+    "%APPDATA%\\Code\\Code Cache",
+    "%APPDATA%\\Code\\GPUCache"
+  ],
+  "neverTouch": ["%APPDATA%\\Code\\User", "%APPDATA%\\Code\\Backups", "%APPDATA%\\Code\\Workspaces"]
+}

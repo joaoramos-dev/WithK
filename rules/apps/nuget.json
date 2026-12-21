@@ -1,0 +1,8 @@
+{
+  "id": "nuget",
+  "name": "NuGet",
+  "version": 1,
+  "match": { "installed": ["Microsoft .NET SDK", "Visual Studio "], "process": ["dotnet", "devenv"] },
+  "caches": ["%LOCALAPPDATA%\\NuGet\\v3-cache", "%LOCALAPPDATA%\\NuGet\\plugins-cache"],
+  "neverTouch": []
+}
