@@ -9,7 +9,7 @@ namespace WithK.Infrastructure.Windows;
 /// <summary>
 /// Abertura de arquivos e consultas pelo handle (Win32). Toda abertura usa FILE_FLAG_OPEN_REPARSE_POINT
 /// (não segue links) e FILE_FLAG_OPEN_NO_RECALL (nunca traz dados da nuvem). A análise usa compartilhamento total e não
-/// bloqueia outros programas; só a remoção prende arquivos (<see cref="OpenExclusive"/>) e os renomeia.
+/// bloqueia outros programas; só a remoção prende arquivos (<see cref="OpenExclusive"/>), os renomeia e, na quarentena, os apaga.
 /// </summary>
 internal static partial class NativeFile
 {
@@ -43,6 +43,7 @@ internal static partial class NativeFile
         FileRenameInfo = 3,
         FileAttributeTagInfo = 9,
         FileIdInfo = 18,
+        FileDispositionInfoEx = 21,
     }
 
     private static readonly Lazy<bool> PlaceholdersVisible = new(() =>
@@ -141,6 +142,17 @@ internal static partial class NativeFile
         BitConverter.TryWriteBytes(info.AsSpan(lengthOffset), (uint)name.Length);
         name.CopyTo(info, lengthOffset + sizeof(uint));
         return SetFileInformationByHandle(handle, InfoClass.FileRenameInfo, info, (uint)info.Length) ? 0 : Marshal.GetLastPInvokeError();
+    }
+
+    /// <summary>
+    /// Apaga o arquivo aberto, seja qual for o caminho que ele tenha agora. O nome some quando o handle é fechado.
+    /// Exige DELETE no handle. Zero se deu certo; senão, o código de erro Win32.
+    /// </summary>
+    internal static int Delete(SafeFileHandle handle)
+    {
+        const uint Delete = 0x1, PosixSemantics = 0x2, IgnoreReadOnly = 0x10;
+        var info = BitConverter.GetBytes(Delete | PosixSemantics | IgnoreReadOnly);
+        return SetFileInformationByHandle(handle, InfoClass.FileDispositionInfoEx, info, (uint)info.Length) ? 0 : Marshal.GetLastPInvokeError();
     }
 
     private static DateTimeOffset Utc(long fileTime) => new(DateTime.FromFileTimeUtc(fileTime));

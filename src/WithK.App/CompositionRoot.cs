@@ -30,12 +30,16 @@ public static class CompositionRoot
         services.AddSingleton<RemovalPlanner>();
         services.AddSingleton<RemovalExecutor>();
         services.AddSingleton<OperationRecovery>();
+        services.AddSingleton<QuarantineCatalog>();
+        services.AddSingleton<QuarantinePurger>();
 
         services.AddSingleton<AnalysisSession>();
         services.AddSingleton<IFolderPicker, FolderPicker>();
         services.AddSingleton(new AnalysisDefaults(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         services.AddSingleton<SelectionViewModel>();
         services.AddSingleton<RemovalViewModel>();
+        services.AddSingleton<PurgeViewModel>();
+        services.AddSingleton<QuarantineViewModel>();
         services.AddSingleton<ResultsViewModel>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AnalysisViewModel>();

@@ -95,7 +95,7 @@ public sealed class RemovalFailureTests : RemovalTestBase
         var found = Assert.Single(await _rig.Recovery.ReconcileAsync());
         Assert.Single(found.Entries, e => e.State == EntryState.Restored && File.Exists(e.Source));
         Assert.Single(found.Entries, e => e.State == EntryState.Moved && File.Exists(e.Quarantine));
-        Assert.Equal(record.Id, (await _rig.Recovery.LatestRestorableAsync())!.Id);
+        Assert.Equal(record.Id, Assert.Single((await _rig.Catalog.LoadAsync()).Items).OperationId);
     }
 
     [Fact]

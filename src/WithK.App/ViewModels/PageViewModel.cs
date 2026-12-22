@@ -11,6 +11,9 @@ public enum PageKey
 
     /// <summary>Não aparece no menu: só se chega a ela pela lista, pelo histórico ou depois de uma interrupção.</summary>
     Removal,
+
+    /// <summary>Não aparece no menu: só se chega a ela pelos itens marcados na quarentena.</summary>
+    Purge,
 }
 
 /// <summary>Página navegável do shell.</summary>

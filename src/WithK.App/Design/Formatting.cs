@@ -72,6 +72,15 @@ public static class Formatting
         _ => "Não mexer",
     };
 
+    public static string Name(OperationStatus status) => status switch
+    {
+        OperationStatus.Completed => "Concluída",
+        OperationStatus.Cancelled => "Cancelada",
+        OperationStatus.Stopped => "Parou antes do fim",
+        OperationStatus.Interrupted => "Interrompida",
+        _ => "Em aberto",
+    };
+
     /// <summary>Por que um arquivo ficou, em uma frase.</summary>
     public static string Explain(RemovalRefusal refusal) => refusal switch
     {
@@ -94,7 +103,7 @@ public static class Formatting
         RemovalRefusal.DestinationExists => "Já existe um arquivo com o mesmo nome no destino.",
         RemovalRefusal.ReadError => "Não foi possível ler o arquivo.",
         RemovalRefusal.NotReached => "A operação parou antes de chegar a ele.",
-        RemovalRefusal.JournalFailed => "O registro não pôde ser gravado, e sem ele nada é movido.",
+        RemovalRefusal.JournalFailed => "O registro não pôde ser gravado, e sem ele nada é movido nem apagado.",
         RemovalRefusal.UnexpectedLocation => "O Windows não confirmou onde o arquivo ficou.",
         _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
     };

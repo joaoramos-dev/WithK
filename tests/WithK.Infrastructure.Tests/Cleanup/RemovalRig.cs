@@ -27,7 +27,7 @@ public sealed class CrashException : Exception;
 /// Análise e remoção com os componentes reais, dentro de uma pasta de teste. A quarentena também fica nela, e só o
 /// contexto do sistema é fictício. Os ganchos permitem agir exatamente entre duas etapas.
 /// </summary>
-internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRuleSource
+internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRuleSource, IDriveSpaceProvider
 {
     private readonly FileHolder _holder = new();
     private readonly FileSystemScanner _scanner = new();
@@ -70,6 +70,9 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
     /// <summary>Com o arquivo preso e já validado, logo antes de renomear.</summary>
     public Action<string>? OnMove { get; set; }
 
+    /// <summary>Com o arquivo da quarentena preso e já validado, logo antes de apagar.</summary>
+    public Action<string>? OnDelete { get; set; }
+
     /// <summary>Antes de gravar uma entrada no registro.</summary>
     public Action<OperationEntry>? OnWrite { get; set; }
 
@@ -107,7 +110,21 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
 
     public async Task<OperationRecord> RemoveAsync(params string[] items) => await ExecuteAsync(await PlanAsync(items));
 
-    public OperationRecovery Recovery => new(Hooked, new FileIdentityReader(), Store, Hooked);
+    public QuarantineCatalog Catalog => new(Hooked, Store, this);
+
+    public OperationRecovery Recovery => new(Context, Hooked, new FileIdentityReader(), Store, Hooked, Catalog);
+
+    public QuarantinePurger Purger => new(Hooked, new FileIdentityReader(), Store, Hooked, Catalog, this, Clock);
+
+    public async Task<PurgePlan> PurgePlanAsync() => await Purger.PlanAsync((await Catalog.LoadAsync()).Items);
+
+    public Task<PurgeResult> PurgeAsync(PurgePlan plan, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
+        Purger.ExecuteAsync(PurgeApproval.Grant(plan, permanentAccepted: true, lastCopiesAccepted: true, Clock.UtcNow) ?? throw new InvalidOperationException("Nada a apagar: " + string.Join(", ", plan.Refused.Select(r => $"{r.Source} {r.Reason}"))), progress, ct);
+
+    /// <summary>Só o volume da pasta de teste: a quarentena de verdade nunca é lida.</summary>
+    public IReadOnlyList<DriveSpace> FixedDrives() => Unplugged ? [] : [new(Path.GetPathRoot(Root)!, null, 1000, 500)];
+
+    public bool Unplugged { get; set; }
 
     /// <summary>
     /// Conteúdo de tudo o que existe, onde quer que esteja, fora os registros do WithK. Comparar antes e depois prova
@@ -195,6 +212,12 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
         {
             rig.OnMove?.Invoke(destination);
             return inner.MoveTo(destination);
+        }
+
+        public RemovalRefusal? Delete()
+        {
+            rig.OnDelete?.Invoke(inner.FinalPath);
+            return inner.Delete();
         }
 
         public void Dispose() => inner.Dispose();

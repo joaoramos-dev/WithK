@@ -11,14 +11,17 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private PageViewModel _current;
 
-    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history, RemovalViewModel removal)
+    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history, RemovalViewModel removal, PurgeViewModel purge)
     {
         ArgumentNullException.ThrowIfNull(dashboard);
         Analysis = analysis;
         _results = results;
         Removal = removal;
+        Purge = purge;
+        ArgumentNullException.ThrowIfNull(history);
+        Quarantine = history.Quarantine;
         Pages = [dashboard, analysis, results, history];
-        _all = [.. Pages, removal];
+        _all = [.. Pages, removal, purge];
         foreach (var page in _all)
         {
             page.NavigationRequested += (_, key) => Navigate(PageOf(key));
@@ -38,6 +41,10 @@ public sealed partial class ShellViewModel : ObservableObject
     public IReadOnlyList<PageViewModel> Pages { get; }
 
     public RemovalViewModel Removal { get; }
+
+    public PurgeViewModel Purge { get; }
+
+    public QuarantineViewModel Quarantine { get; }
 
     public AnalysisViewModel Analysis { get; }
 

@@ -25,7 +25,7 @@ public class ReadOnlyTests
         Assert.Empty(Calls(DomainAssembly.Reference));
         Assert.Empty(Calls(ApplicationAssembly.Reference));
         Assert.Empty(Calls(typeof(WithK.App.CompositionRoot).Assembly));
-        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
+        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle", "QuarantineStore: Delete"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
     }
 
     [Fact]
@@ -40,6 +40,19 @@ public class ReadOnlyTests
         Assert.Equal(["RemovalViewModel"], Callers(all, "OperationRecovery", "RestoreAsync"));
         Assert.Equal(["OperationRecovery", "RemovalExecutor"], Callers(all, "IHeldFile", "MoveTo"));
         Assert.Equal(["FileHolder"], Callers(all, "NativeFile", "Rename"));
+        Assert.Equal(["QuarantineViewModel"], Callers(all, "OperationRecovery", "RestoreItemsAsync"));
+    }
+
+    [Fact]
+    public void Only_the_purge_review_can_delete_for_good()
+    {
+        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, typeof(WithK.Infrastructure.SystemClock).Assembly, typeof(WithK.App.CompositionRoot).Assembly];
+        Assert.Equal(["PurgeViewModel"], Callers(all, "PurgeApproval", "Grant"));
+        Assert.Equal(["PurgeViewModel"], Callers(all, "QuarantinePurger", "ExecuteAsync"));
+        Assert.Equal(["QuarantinePurger"], Callers(all, "IHeldFile", "Delete"));
+        Assert.Equal(["FileHolder"], Callers(all, "NativeFile", "Delete"));
+        // Só o manifesto e a pasta vazia de uma operação.
+        Assert.Equal(["QuarantinePurger"], Callers(all, "IQuarantineStore", "RemoveIfEmpty"));
     }
 
     /// <summary>Tipos que chamam um método, no próprio assembly dele ou em outro.</summary>

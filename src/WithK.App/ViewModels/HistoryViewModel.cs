@@ -5,55 +5,97 @@ using WithK.Domain.Cleanup;
 
 namespace WithK.App.ViewModels;
 
-/// <summary>Por enquanto, só o caminho de volta da última operação. A lista completa vem na Fase 10.</summary>
+/// <summary>Uma operação na lista do histórico.</summary>
+public sealed record OperationRowViewModel(OperationRecord Record, string Title, string Detail, string StatusText)
+{
+    public string AccessibleName => $"{Title}, {StatusText}, {Detail}. Ver detalhes.";
+
+    public static OperationRowViewModel Of(OperationRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        var parts = new List<string>();
+        Add(EntryState.Moved, "na quarentena", "na quarentena");
+        Add(EntryState.Restored, "devolvido", "devolvidos");
+        Add(EntryState.Deleted, "excluído para sempre", "excluídos para sempre");
+        Add(EntryState.NotMoved, "não saiu", "não saíram");
+        Add(EntryState.Unconfirmed, "sem confirmação", "sem confirmação");
+        return new OperationRowViewModel(record, Formatting.DateAndTime(record.StartedUtc),
+            $"{Formatting.Count(record.Entries.Count, "arquivo", "arquivos")}, {Formatting.Size(record.Entries.Sum(e => e.Stamp.Length))}" + (parts.Count > 0 ? "  ·  " + string.Join(", ", parts) : ""),
+            record.NeedsReconciliation ? "Em aberto" : Formatting.Name(record.Status));
+
+        void Add(EntryState state, string one, string many)
+        {
+            if (record.Entries.Count(e => e.State == state) is > 0 and var n)
+                parts.Add(Formatting.Count(n, one, many));
+        }
+    }
+}
+
+/// <summary>O que está guardado na quarentena e o que cada operação fez.</summary>
 public sealed partial class HistoryViewModel : PageViewModel
 {
     private readonly RemovalViewModel _removal;
+    private readonly PurgeViewModel _purge;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLast), nameof(LastText))]
-    private OperationRecord? _last;
+    private IReadOnlyList<OperationRowViewModel> _operations = [];
 
+    /// <summary>Mostra as operações no lugar dos itens guardados.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasLast), nameof(LastTitle), nameof(LastText), nameof(OpenText))]
-    private bool _isRunning;
+    [NotifyPropertyChangedFor(nameof(ShowItems))]
+    private bool _showOperations;
 
-    public HistoryViewModel(RemovalViewModel removal)
+    public HistoryViewModel(RemovalViewModel removal, PurgeViewModel purge, QuarantineViewModel quarantine)
         : base(PageKey.History, "Histórico")
     {
         ArgumentNullException.ThrowIfNull(removal);
-        _removal = removal;
-        removal.PropertyChanged += (_, e) =>
+        ArgumentNullException.ThrowIfNull(purge);
+        ArgumentNullException.ThrowIfNull(quarantine);
+        (_removal, _purge, Quarantine) = (removal, purge, quarantine);
+        quarantine.PurgeRequested += (_, _) => NavigateTo(PageKey.Purge);
+        quarantine.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(RemovalViewModel.Stage) && IsCurrent)
-                _ = LoadAsync();
+            if (e.PropertyName == nameof(QuarantineViewModel.Contents))
+                Operations = [.. quarantine.Contents.Operations.Select(OperationRowViewModel.Of)];
+            if (e.PropertyName is nameof(QuarantineViewModel.Contents) or nameof(QuarantineViewModel.IsLoaded))
+                OnPropertyChanged(nameof(HasNoOperations));
         };
+        removal.PropertyChanged += (_, e) => OnStage(e.PropertyName, nameof(RemovalViewModel.Stage));
+        purge.PropertyChanged += (_, e) => OnStage(e.PropertyName, nameof(PurgeViewModel.Stage));
     }
 
-    public bool HasLast => IsRunning || Last is not null;
+    public QuarantineViewModel Quarantine { get; }
 
-    public string LastTitle => IsRunning ? "Operação em andamento" : "Última operação que pode ser desfeita";
+    public bool ShowItems
+    {
+        get => !ShowOperations;
+        set => ShowOperations = !value;
+    }
 
-    public string LastText => IsRunning ? "Abra para acompanhar ou cancelar."
-        : Last is { } r && r.Entries.Where(e => e.CanRestore).ToList() is var inside
-            ? $"{Formatting.DateAndTime(r.StartedUtc)}  ·  {Formatting.Count(inside.Count, "arquivo", "arquivos")} na quarentena, {Formatting.Size(inside.Sum(e => e.Stamp.Length))}"
-            : "";
+    public bool HasNoOperations => Quarantine.IsLoaded && Operations.Count == 0;
 
-    public string OpenText => IsRunning ? "Acompanhar" : "Ver e desfazer";
+    /// <summary>Há uma operação em outra página.</summary>
+    public bool IsRunning => _removal.IsRunning || _purge.IsRunning;
 
     public override void OnActivated() => _ = LoadAsync();
 
-    public async Task LoadAsync()
-    {
-        IsRunning = _removal.IsRunning;
-        Last = IsRunning ? null : await _removal.FindLatestAsync();
-    }
+    public Task LoadAsync() => Quarantine.LoadAsync();
 
     [RelayCommand]
-    private void Open()
+    private void Follow() => NavigateTo(_purge.IsRunning ? PageKey.Purge : PageKey.Removal);
+
+    [RelayCommand]
+    private void Open(OperationRowViewModel row)
     {
-        if (!_removal.IsRunning && Last is { } record)
-            _removal.Show(record);
-        NavigateTo(PageKey.Removal);
+        ArgumentNullException.ThrowIfNull(row);
+        // Com outra operação em andamento, a página dela mostra o andamento, e não esta.
+        if (_removal.Show(row.Record))
+            NavigateTo(PageKey.Removal);
+    }
+
+    private void OnStage(string? changed, string stage)
+    {
+        if (changed == stage)
+            OnPropertyChanged(nameof(IsRunning));
     }
 }

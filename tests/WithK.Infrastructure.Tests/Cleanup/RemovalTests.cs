@@ -47,7 +47,9 @@ public sealed class RemovalTests(Xunit.Abstractions.ITestOutputHelper output) : 
         Assert.True(File.Exists(_rig.PathOf(CopyA)));
         Assert.True(Directory.Exists(_rig.PathOf(Cache + @"\sub")));
         // O registro no disco conta a mesma história, e o manifesto da quarentena traz a origem de cada arquivo.
-        Assert.Equal(record.Entries, _rig.Journal.Load(record.Id)!.Entries);
+        var saved = _rig.Journal.Load(record.Id)!.Entries;
+        Assert.Equal(record.Entries.Select(e => e with { Copies = null }), saved.Select(e => e with { Copies = null }));
+        Assert.All(saved, e => Assert.Equal(e.Source == _rig.PathOf(CopyB) ? [_rig.PathOf(CopyA)] : [], e.Copies!));
         var manifest = await File.ReadAllLinesAsync(Path.Join(Path.GetDirectoryName(record.Entries[0].Quarantine), "manifest.jsonl"));
         Assert.Equal(4, manifest.Length);
         Assert.All(record.Entries, e => Assert.Contains(manifest, l => l.Contains(e.Sha256!, StringComparison.Ordinal)));

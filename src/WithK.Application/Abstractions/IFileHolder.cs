@@ -50,4 +50,10 @@ public interface IHeldFile : IDisposable
     /// Null se o arquivo está em <paramref name="destination"/>.
     /// </summary>
     RemovalRefusal? MoveTo(string destination);
+
+    /// <summary>
+    /// Apaga de vez, mesmo que seja somente leitura. Só aceita arquivos da quarentena. O nome some quando o arquivo é solto.
+    /// Null se o Windows aceitou.
+    /// </summary>
+    RemovalRefusal? Delete();
 }

@@ -53,14 +53,15 @@ public class RemovalViewModelTests
         Assert.False(shell.Removal.ConfirmCommand.CanExecute(null));
 
         await shell.History.LoadAsync();
-        Assert.True(shell.History.HasLast);
+        Assert.Equal(Render, Assert.Single(shell.Quarantine.Items).Path);
         await shell.Removal.UndoCommand.ExecuteAsync(null);
         Assert.Equal("Operação desfeita", shell.Removal.Heading);
         Assert.True(shell.System.Exists(Render));
         Assert.Contains("nova análise", shell.Removal.Message, StringComparison.Ordinal);
         Assert.False(shell.Removal.UndoCommand.CanExecute(null));
         await shell.History.LoadAsync();
-        Assert.False(shell.History.HasLast);
+        Assert.True(shell.Quarantine.IsEmpty);
+        Assert.False(Assert.Single(shell.History.Operations).Record.CanRestore);
     }
 
     [Fact]

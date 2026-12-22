@@ -39,9 +39,10 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
     private CancellationTokenSource? _cancellation;
     private Task _running = Task.CompletedTask;
     private RemovalPlan? _plan;
+    private PageKey _origin = PageKey.Results;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsReview), nameof(IsResult), nameof(IsMoving), nameof(HasTotal), nameof(Heading), nameof(CanGoBack), nameof(NeedsLowConfidence), nameof(ConfirmText))]
+    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsReview), nameof(IsResult), nameof(HasUndo), nameof(IsMoving), nameof(HasTotal), nameof(Heading), nameof(CanGoBack), nameof(NeedsLowConfidence), nameof(ConfirmText))]
     [NotifyCanExecuteChangedFor(nameof(ConfirmCommand), nameof(CancelCommand), nameof(UndoCommand))]
     private RemovalStage _stage;
 
@@ -78,7 +79,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
     private string _currentPath = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Heading))]
+    [NotifyPropertyChangedFor(nameof(Heading), nameof(HasUndo))]
     [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
     private OperationRecord? _record;
 
@@ -102,6 +103,19 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         };
     }
 
+    /// <summary>De onde se chegou aqui, e para onde "Voltar" leva.</summary>
+    private PageKey Origin
+    {
+        get => _origin;
+        set
+        {
+            _origin = value;
+            OnPropertyChanged(nameof(BackText));
+        }
+    }
+
+    public string BackText => Origin == PageKey.History ? "Voltar ao histórico" : "Voltar aos resultados";
+
     public bool IsRunning => Stage is RemovalStage.Checking or RemovalStage.Moving or RemovalStage.Restoring;
 
     public bool IsReview => Stage == RemovalStage.Review;
@@ -114,6 +128,8 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
     public bool HasTotal => IsMoving;
 
     public bool CanGoBack => !IsRunning;
+
+    public bool HasUndo => IsResult && Record is { CanRestore: true };
 
     public bool HasMessage => Message.Length > 0;
 
@@ -129,6 +145,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         {
             { Status: OperationStatus.Interrupted } => "A operação foi interrompida",
             { Status: OperationStatus.Stopped } => "A operação parou antes do fim",
+            { } r when r.Entries.Any(e => e.State == EntryState.Deleted) && !r.CanRestore => r.Entries.Any(e => e.State == EntryState.Restored) ? "Operação encerrada" : "Arquivos excluídos para sempre",
             { } r when r.Entries.Any(e => e.State == EntryState.Restored) && !r.CanRestore => "Operação desfeita",
             { } r when r.Entries.Any(e => e.State == EntryState.Restored) => "Operação desfeita em parte",
             { Status: OperationStatus.Cancelled } => "Operação cancelada",
@@ -177,15 +194,15 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         }
     }
 
-    /// <summary>A última operação com algo a devolver, ou a que está aberta.</summary>
-    public async Task<OperationRecord?> FindLatestAsync() => IsRunning ? Record : await _recovery.LatestRestorableAsync();
-
-    public void Show(OperationRecord record)
+    /// <summary>Mostra uma operação do histórico. Falso se há outra em andamento.</summary>
+    public bool Show(OperationRecord record)
     {
         if (IsRunning)
-            return;
+            return false;
         Clear();
+        Origin = PageKey.History;
         ShowResult(record);
+        return true;
     }
 
     public void Dispose() => _cancellation?.Dispose();
@@ -219,7 +236,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         _cancellation?.Cancel();
     }
 
-    private bool CanUndo() => IsResult && Record is { CanRestore: true } && _session.Activity == SessionActivity.None;
+    private bool CanUndo() => HasUndo && _session.Activity == SessionActivity.None;
 
     [RelayCommand(CanExecute = nameof(CanUndo))]
     private async Task UndoAsync()
@@ -229,11 +246,12 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
     }
 
     [RelayCommand]
-    private void Back() => NavigateTo(PageKey.Results);
+    private void Back() => NavigateTo(Origin);
 
     private async Task CheckAsync()
     {
         Clear();
+        Origin = PageKey.Results;
         Stage = RemovalStage.Checking;
         var report = _session.Report;
         try
@@ -366,6 +384,8 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
             parts.Add($"{Formatting.Count(inside.Count, "arquivo", "arquivos")} na quarentena, {Formatting.Size(inside.Sum(e => e.Stamp.Length))}");
         if (restored > 0)
             parts.Add(Formatting.Count(restored, "arquivo de volta ao local de origem", "arquivos de volta ao local de origem"));
+        if (record.Entries.Count(e => e.State == EntryState.Deleted) is > 0 and var deleted)
+            parts.Add(Formatting.Count(deleted, "arquivo excluído para sempre", "arquivos excluídos para sempre"));
         if (record.Entries.Count(e => e.State == EntryState.NotMoved) is > 0 and var kept)
             parts.Add(Formatting.Count(kept, "arquivo não saiu do lugar", "arquivos não saíram do lugar"));
         Summary = (parts.Count == 0 ? "Nenhum arquivo foi movido" : string.Join("  ·  ", parts)) + $". Operação de {Formatting.DateAndTime(record.StartedUtc)}.";
@@ -376,7 +396,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
     private static string QuarantineNotice(IEnumerable<string> paths)
     {
         var folders = paths.Select(p => Path.GetPathRoot(p)!).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select(r => r + ".withk");
-        return $"A quarentena não libera espaço: os arquivos ficam guardados em {string.Join(" e ", folders)}, no mesmo disco, e podem voltar ao local de origem. Excluir de vez, para liberar o espaço, ainda não existe nesta versão.";
+        return $"A quarentena não libera espaço: os arquivos ficam guardados em {string.Join(" e ", folders)}, no mesmo disco, e podem voltar ao local de origem. Para liberar o espaço, exclua-os para sempre em Histórico, quando tiver certeza de que não fazem falta.";
     }
 
     private void Begin(RemovalStage stage)

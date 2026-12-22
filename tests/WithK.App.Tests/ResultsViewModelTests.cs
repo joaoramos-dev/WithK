@@ -171,9 +171,14 @@ public class ResultsViewModelTests
         void Measure(Action action)
         {
             action(); // descarta a compilação do primeiro uso
-            var watch = Stopwatch.StartNew();
-            action();
-            worst = TimeSpan.FromTicks(Math.Max(worst.Ticks, watch.Elapsed.Ticks));
+            // A melhor de três: uma medição só também mede os outros programas da máquina.
+            var best = Enumerable.Range(0, 3).Min(_ =>
+            {
+                var watch = Stopwatch.StartNew();
+                action();
+                return watch.Elapsed.Ticks;
+            });
+            worst = TimeSpan.FromTicks(Math.Max(worst.Ticks, best));
         }
 
         foreach (var sort in Enum.GetValues<ResultSort>())

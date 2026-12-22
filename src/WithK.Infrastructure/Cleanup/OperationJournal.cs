@@ -1,4 +1,3 @@
-using System.Text.Json;
 using WithK.Application.Abstractions;
 using WithK.Domain.Cleanup;
 
@@ -56,7 +55,7 @@ public sealed class OperationJournal(IAppDataPaths paths) : IOperationJournal
     {
         try
         {
-            var lines = File.ReadLines(PathOf(id)).Select(Parse).OfType<Line>().ToList();
+            var lines = DurableLines.Read<Line>(PathOf(id)).ToList();
             if (lines.FirstOrDefault() is not { Version: Version, StartedUtc: { } started })
                 return null;
             return new OperationRecord(
@@ -76,18 +75,6 @@ public sealed class OperationJournal(IAppDataPaths paths) : IOperationJournal
         if (!id.All(c => char.IsAsciiLetterOrDigit(c) || c == '-'))
             throw new ArgumentException("Identificador de operação inválido.", nameof(id));
         return Path.Join(Folder, id + Extension);
-    }
-
-    private static Line? Parse(string text)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize<Line>(text, DurableLines.Options);
-        }
-        catch (JsonException)
-        {
-            return null; // linha cortada por uma queda
-        }
     }
 
     /// <summary>A primeira linha identifica a operação; as outras trazem uma entrada ou o fim.</summary>

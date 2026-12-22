@@ -22,21 +22,32 @@ public sealed partial class DashboardViewModel : PageViewModel
     private const int PriorityCount = 6;
     private readonly AnalysisSession _session;
     private readonly ResultsViewModel _results;
+    private readonly QuarantineViewModel _quarantine;
     private readonly IDriveSpaceProvider _drives;
     private readonly IClock _clock;
 
     [ObservableProperty]
     private IReadOnlyList<DriveViewModel> _driveList = [];
 
-    public DashboardViewModel(AnalysisSession session, ResultsViewModel results, IDriveSpaceProvider drives, IClock clock)
+    public DashboardViewModel(AnalysisSession session, ResultsViewModel results, QuarantineViewModel quarantine, IDriveSpaceProvider drives, IClock clock)
         : base(PageKey.Overview, "Visão geral")
     {
         ArgumentNullException.ThrowIfNull(session);
         _session = session;
         _results = results;
+        _quarantine = quarantine;
         _drives = drives;
         _clock = clock;
         session.Changed += (_, _) => Load();
+        ArgumentNullException.ThrowIfNull(quarantine);
+        quarantine.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(QuarantineViewModel.Contents))
+                return;
+            OnPropertyChanged(nameof(HasQuarantine));
+            OnPropertyChanged(nameof(QuarantineText));
+            _ = LoadDrivesAsync();
+        };
         Load();
     }
 
@@ -45,6 +56,10 @@ public sealed partial class DashboardViewModel : PageViewModel
     public IReadOnlyList<CategoryViewModel> Categories { get; private set; } = [];
 
     public IReadOnlyList<ResultItemViewModel> Priorities { get; private set; } = [];
+
+    public bool HasQuarantine => _quarantine.Contents.Bytes > 0;
+
+    public string QuarantineText => $"{Formatting.Size(_quarantine.Contents.Bytes)} na quarentena, em {Formatting.Count(_quarantine.Contents.Items.Count, "item", "itens")}. Esse espaço ainda não foi liberado.";
 
     public bool HasSummary => Summary is not null;
 
@@ -78,6 +93,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     {
         OnPropertyChanged(nameof(LastText));
         _ = LoadDrivesAsync();
+        _ = _quarantine.LoadAsync();
     }
 
     /// <summary>Uma unidade lenta para responder não pode travar a interface.</summary>
@@ -94,6 +110,9 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     [RelayCommand]
     private void NewAnalysis() => NavigateTo(PageKey.Analysis);
+
+    [RelayCommand]
+    private void OpenQuarantine() => NavigateTo(PageKey.History);
 
     [RelayCommand]
     private void OpenCategory(CategoryViewModel category)

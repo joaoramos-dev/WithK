@@ -9,7 +9,7 @@ using WithK.Infrastructure.Windows;
 
 namespace WithK.Infrastructure.Cleanup;
 
-/// <summary>Prende arquivos para a remoção. É a única classe que move arquivos do usuário.</summary>
+/// <summary>Prende arquivos para a remoção. É a única classe que move ou apaga arquivos do usuário.</summary>
 public sealed class FileHolder : IFileHolder
 {
     private const int BufferSize = 1024 * 1024;
@@ -109,6 +109,15 @@ public sealed class FileHolder : IFileHolder
             if (error == 0)
                 return string.Equals(NativeFile.FinalPath(handle), destination, StringComparison.OrdinalIgnoreCase) ? null : RemovalRefusal.UnexpectedLocation;
             return error is NativeFile.ErrorAlreadyExists or NativeFile.ErrorFileExists ? RemovalRefusal.DestinationExists : Map(NativeFile.Classify(error));
+        }
+
+        public RemovalRefusal? Delete()
+        {
+            // Trava final: fora da quarentena nada é apagado, seja qual for o erro de quem chama.
+            if (!QuarantineArea.Contains(FinalPath) || !FinalPath.EndsWith(QuarantineStore.Extension, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Só é permitido apagar arquivos da quarentena.");
+            var error = NativeFile.Delete(handle);
+            return error == 0 ? null : Map(NativeFile.Classify(error));
         }
 
         public void Dispose() => handle.Dispose();

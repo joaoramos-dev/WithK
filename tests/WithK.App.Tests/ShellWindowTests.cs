@@ -15,7 +15,9 @@ using WithK.App.Design.Controls;
 using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.App.Views;
+using WithK.Application.Abstractions;
 using WithK.Domain.Cleanup;
+using WithK.Domain.Files;
 using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 using WithK.TestKit;
@@ -44,7 +46,7 @@ public class ShellWindowTests(UiFixture ui)
         var window = shell.Open();
         foreach (var key in Enum.GetValues<PageKey>())
             await GoTo(window, key);
-        Assert.Single(UiFixture.Find<RemovalPage>(window));
+        Assert.Single(UiFixture.Find<PurgePage>(window));
 
         await shell.Analysis.StartCommand.ExecuteAsync(null);
         shell.Results.ShowProtected = true;
@@ -52,7 +54,7 @@ public class ShellWindowTests(UiFixture ui)
         {
             await GoTo(window, key);
             // A revisão não está no menu: nela, nenhum item fica marcado.
-            Assert.Equal(key == PageKey.Removal ? [] : [key], UiFixture.Find<RadioButton>(window)
+            Assert.Equal(key is PageKey.Removal or PageKey.Purge ? [] : [key], UiFixture.Find<RadioButton>(window)
                 .Where(r => r.GroupName == "nav" && r.IsChecked == true).Select(r => ((PageViewModel)r.DataContext).Key));
         }
 
@@ -145,6 +147,77 @@ public class ShellWindowTests(UiFixture ui)
         Assert.All(rows, r => Assert.True(AutomationProperties.GetName(r).Length > 0));
         window.Close();
     });
+
+    /// <summary>Da quarentena até a exclusão, com os controles reais e a janela no menor tamanho.</summary>
+    [Fact]
+    public Task Purge_starts_on_the_safe_button_and_needs_the_box() => ui.Run(async () =>
+    {
+        var shell = await WithQuarantine(3);
+        var window = shell.Open(900, 560);
+        await GoTo(window, PageKey.History);
+        await UiFixture.Until(() => shell.Quarantine.HasItems);
+        await UiFixture.Settle();
+        var box = UiFixture.Find<CheckBox>(window).First(c => c.DataContext is QuarantineItemViewModel);
+        ((IToggleProvider)new CheckBoxAutomationPeer(box).GetPattern(PatternInterface.Toggle)).Toggle();
+        await UiFixture.Settle();
+        Assert.True(UiFixture.Find<ListBox>(window).Single(l => l.IsVisible).ActualHeight >= 90);
+        await shell.Quarantine.ReviewPurgeCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+
+        var page = Assert.Single(UiFixture.Find<PurgePage>(window));
+        var (back, confirm) = ((Button)page.FindName("BackButton"), (Button)page.FindName("ConfirmButton"));
+        Assert.Same(back, FocusManager.GetFocusedElement(window));
+        Assert.All(UiFixture.Find<Button>(page), b => Assert.False(b.IsDefault));
+        Assert.False(confirm.IsEnabled);
+        ((IToggleProvider)new CheckBoxAutomationPeer((CheckBox)page.FindName("Permanent")).GetPattern(PatternInterface.Toggle)).Toggle();
+        await UiFixture.Settle();
+        Assert.True(confirm.IsEnabled);
+        Assert.Equal(0, shell.System.Deletions);
+        await shell.Purge.ConfirmCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        Assert.Equal((1, false), (shell.System.Deletions, confirm.IsVisible));
+        Assert.Same(back, FocusManager.GetFocusedElement(window));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Large_quarantine_is_virtualized_and_marks_at_once() => ui.Run(async () =>
+    {
+        var shell = await WithQuarantine(10_000);
+        var window = shell.Open();
+        await GoTo(window, PageKey.History);
+        await UiFixture.Until(() => shell.Quarantine.Items.Count == 10_000);
+        await UiFixture.Settle();
+        Assert.InRange(UiFixture.Find<ListBoxItem>(window).Count(r => r.IsVisible), 5, 60);
+        var best = Enumerable.Range(0, 3).Min(_ =>
+        {
+            shell.Quarantine.ClearMarksCommand.Execute(null);
+            var watch = Stopwatch.StartNew();
+            shell.Quarantine.MarkListedCommand.Execute(null);
+            return watch.ElapsedMilliseconds;
+        });
+        Assert.Equal(10_000, shell.Quarantine.Marked.Count);
+        Assert.True(best < 100, $"{best} ms");
+        window.Close();
+    });
+
+    private static Task<TestShell> WithQuarantine(int count)
+    {
+        var shell = new TestShell();
+        const string id = "20260601-120000-abcdef";
+        using (var log = ((IOperationJournal)shell.System).Create(id, shell.System.Clock.UtcNow))
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                var path = $@"C:\.withk\quarantine\S-1\{id}\{i:D6}.withk";
+                shell.System.Add(path, 100 + i);
+                var date = shell.System.Clock.UtcNow.AddDays(-500);
+                log.Write(new OperationEntry(i, $@"C:\pasta\{i}.log", $@"C:\pasta\{i}.log", path, new string('0', 64), new FileStamp(100 + i, date, date), EntryState.Moved, Copies: []));
+            }
+            log.Write(OperationStatus.Completed);
+        }
+        return Task.FromResult(shell);
+    }
 
     [Fact]
     public Task Closing_during_a_removal_waits_for_the_current_file() => ui.Run(async () =>
@@ -484,8 +557,52 @@ public class ShellWindowTests(UiFixture ui)
         await UiFixture.Settle();
         Save("16-resultado");
         await GoTo(window, PageKey.History);
-        await UiFixture.Until(() => shell.History.HasLast);
-        Save("17-historico-com-operacao");
+        await UiFixture.Until(() => shell.Quarantine.HasItems);
+        Save("17-quarentena");
+        shell.Quarantine.Items[0].IsMarked = true;
+        var occupied = shell.Quarantine.Items[0].Item.Entries[0].Source;
+        shell.System.Add(occupied, 10);
+        await shell.Quarantine.RestoreCommand.ExecuteAsync(null);
+        await UiFixture.Until(() => shell.Quarantine.Items.Any(i => i.Problem.Length > 0));
+        await UiFixture.Settle();
+        Save("19-nome-ocupado");
+        (window.Width, window.Height) = (900, 560);
+        await UiFixture.Settle();
+        Save("20-quarentena-estreita", 1);
+        (window.Width, window.Height) = (1240, 800);
+        shell.History.ShowOperations = true;
+        await UiFixture.Settle();
+        Save("21-operacoes");
+        shell.History.ShowOperations = false;
+        await GoTo(window, PageKey.Overview);
+        Save("22-visao-geral-com-quarentena");
+        await GoTo(window, PageKey.History);
+        shell.Quarantine.MarkListedCommand.Execute(null);
+        await shell.Quarantine.ReviewPurgeCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        Save("23-revisao-de-exclusao");
+        (window.Width, window.Height) = (900, 560);
+        await UiFixture.Settle();
+        Save("24-revisao-de-exclusao-estreita", 1);
+        (window.Width, window.Height) = (1240, 800);
+        shell.Purge.BackCommand.Execute(null);
+        shell.Quarantine.ClearMarksCommand.Execute(null);
+        shell.Quarantine.Items[0].IsMarked = shell.Quarantine.Items[1].IsMarked = true;
+        await shell.Quarantine.ReviewPurgeCommand.ExecuteAsync(null);
+        (shell.Purge.IsPermanentAccepted, shell.Purge.IsLastCopiesAccepted) = (true, true);
+        shell.System.OnDelete = () => Thread.Sleep(250);
+        var purge = shell.Purge.ConfirmCommand.ExecuteAsync(null);
+        await UiFixture.Until(() => shell.Purge.ProgressText.Length > 0);
+        await UiFixture.Settle();
+        Save("25-excluindo");
+        shell.System.OnDelete = null;
+        await purge;
+        await UiFixture.Settle();
+        Save("26-exclusao-concluida");
+        await shell.Quarantine.LoadAsync();
+        shell.History.OpenCommand.Execute(shell.History.Operations[0]);
+        await UiFixture.Settle();
+        Save("27-detalhes-da-operacao");
         await GoTo(window, PageKey.Removal);
         await shell.Removal.UndoCommand.ExecuteAsync(null);
         await UiFixture.Settle();

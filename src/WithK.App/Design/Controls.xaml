@@ -220,6 +220,26 @@
     </Style>
 
     <!-- Lista virtualizada -->
+    <Style x:Key="Progress" TargetType="ProgressBar">
+        <Setter Property="Height" Value="4" />
+        <Setter Property="Maximum" Value="1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border x:Name="PART_Track" Background="{StaticResource Brush.BorderStrong}" CornerRadius="2" />
+                        <Border x:Name="PART_Indicator" Background="{StaticResource Brush.Accent}" CornerRadius="2" HorizontalAlignment="Left" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Ação que não tem volta: o texto avisa também pela cor, nunca só por ela -->
+    <Style x:Key="Button.Danger" TargetType="ButtonBase" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="Foreground" Value="{StaticResource Brush.Danger}" />
+    </Style>
+
     <Style x:Key="List" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />

@@ -101,10 +101,12 @@ public sealed class RemovalExecutor(ContextStage context, IFileHolder holder, IQ
                 if (_check!.IsOwnerRunning(item.Item.Facts.Verdict.CatalogRuleId))
                     blocked = RemovalRefusal.OwnerRunning;
             }
+            // Quem apagar da quarentena mais tarde precisa saber se este era um duplicado e onde estão as outras cópias.
+            string[] copies = item.Item.DuplicateGroup is null ? [] : [.. item.Copies.Select(c => c.Path)];
             foreach (var file in item.Files)
             {
                 var number = _entries.Count + 1;
-                var entry = new OperationEntry(number, item.Item.Path, file.Path, null, null, file.Stamp, EntryState.NotMoved);
+                var entry = new OperationEntry(number, item.Item.Path, file.Path, null, null, file.Stamp, EntryState.NotMoved, Copies: copies);
                 Report(file.Path);
                 var refusal = _fatal ?? blocked ?? (ct.IsCancellationRequested ? RemovalRefusal.NotReached : null);
                 if (refusal is not null)

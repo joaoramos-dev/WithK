@@ -2,6 +2,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using WithK.Application.Abstractions;
 using WithK.Domain.Cleanup;
+using WithK.Domain.Files;
 using WithK.Infrastructure.Windows;
 
 namespace WithK.Infrastructure.Cleanup;
@@ -12,6 +13,8 @@ namespace WithK.Infrastructure.Cleanup;
 /// </summary>
 public sealed class QuarantineStore : IQuarantineStore
 {
+    internal const string Extension = ".withk";
+    private const string Manifest = "manifest.jsonl";
     private readonly Func<string, string> _locate;
 
     public QuarantineStore()
@@ -84,6 +87,67 @@ public sealed class QuarantineStore : IQuarantineStore
         }
     }
 
+    public IReadOnlyList<QuarantinedFolder>? List(string volumeRoot)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(volumeRoot);
+        try
+        {
+            if (!Directory.Exists(volumeRoot) || Check(volumeRoot) is not null)
+                return null;
+            var own = new DirectoryInfo(Levels(volumeRoot)[^1]);
+            return !own.Exists ? [] : [.. own.EnumerateDirectories()
+                .Where(d => IsOperationId(d.Name) && (d.Attributes & FileAttributes.ReparsePoint) == 0)
+                .Select(d => new QuarantinedFolder(d.Name, d.EnumerateFiles().Where(f => !IsManifest(f.Name)).ToDictionary(f => f.FullName, f => f.Length, StringComparer.OrdinalIgnoreCase)))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public IReadOnlyList<OperationEntry> ReadManifest(string volumeRoot, string operationId)
+    {
+        try
+        {
+            return [.. DurableLines.Read<OperationEntry>(Path.Join(FolderOf(volumeRoot, operationId), Manifest))];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    public bool IsOwn(string path, string operationId) =>
+        PathSafety.Problem(path) is null && path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) && Path.GetPathRoot(path) is { Length: > 0 } root
+        && string.Equals(Path.GetDirectoryName(path), FolderOf(root, operationId), StringComparison.OrdinalIgnoreCase);
+
+    public bool IsReachable(string path) => Path.GetDirectoryName(path) is { } directory && Directory.Exists(directory);
+
+    public void RemoveIfEmpty(string volumeRoot, string operationId)
+    {
+        try
+        {
+            var directory = FolderOf(volumeRoot, operationId);
+            if (!Directory.Exists(directory) || !IsSafe(directory) || Directory.EnumerateFileSystemEntries(directory).Any(e => !IsManifest(Path.GetFileName(e))))
+                return;
+            File.Delete(Path.Join(directory, Manifest));
+            // Sem recursão: se algo apareceu na pasta neste instante, o Windows recusa.
+            Directory.Delete(directory, recursive: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Uma pasta vazia a mais não atrapalha.
+        }
+    }
+
+    private string FolderOf(string volumeRoot, string operationId) => IsOperationId(operationId)
+        ? Path.Join(Levels(volumeRoot)[^1], operationId)
+        : throw new ArgumentException("Identificador de operação inválido.", nameof(operationId));
+
+    private static bool IsOperationId(string name) => name.Length > 0 && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
+
+    private static bool IsManifest(string name) => string.Equals(name, Manifest, StringComparison.OrdinalIgnoreCase);
+
     private string[] Levels(string volumeRoot)
     {
         var top = Path.Join(_locate(volumeRoot), QuarantineArea.TopFolder);
@@ -131,10 +195,10 @@ public sealed class QuarantineStore : IQuarantineStore
 
     private sealed class Folder(string directory) : IQuarantineFolder
     {
-        private readonly DurableLines _manifest = new(Path.Join(directory, "manifest.jsonl"));
+        private readonly DurableLines _manifest = new(Path.Join(directory, Manifest));
 
         // Sem a extensão original: nada ali é executado, indexado ou aberto por engano.
-        public string PathFor(int number) => Path.Join(directory, number.ToString("D6", System.Globalization.CultureInfo.InvariantCulture) + ".withk");
+        public string PathFor(int number) => Path.Join(directory, number.ToString("D6", System.Globalization.CultureInfo.InvariantCulture) + Extension);
 
         public void Record(OperationEntry entry) => _manifest.Write(entry);
 

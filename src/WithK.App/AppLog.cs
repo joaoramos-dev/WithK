@@ -41,4 +41,13 @@ internal static partial class AppLog
 
     [LoggerMessage(EventId = 34, Level = LogLevel.Error, Message = "A operação falhou")]
     public static partial void OperationFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 35, Level = LogLevel.Information, Message = "Itens devolvidos da quarentena: {Restored} de {Files} arquivos")]
+    public static partial void ItemsRestored(ILogger logger, int restored, int files);
+
+    [LoggerMessage(EventId = 36, Level = LogLevel.Information, Message = "Exclusão definitiva confirmada: {Items} itens, {Files} arquivos, {Bytes} bytes")]
+    public static partial void PurgeStarted(ILogger logger, int items, int files, long bytes);
+
+    [LoggerMessage(EventId = 37, Level = LogLevel.Information, Message = "Exclusão definitiva terminou: {Deleted} de {Files} arquivos")]
+    public static partial void PurgeFinished(ILogger logger, int deleted, int files);
 }

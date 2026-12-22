@@ -21,15 +21,15 @@ public partial class ShellWindow : Window
             SourceInitialized += (_, _) => UseDarkTitleBar();
     }
 
-    /// <summary>Fechar no meio de uma análise ou remoção a cancela e espera o arquivo atual terminar.</summary>
+    /// <summary>Fechar no meio de uma análise, remoção, devolução ou exclusão a cancela e espera o arquivo atual terminar.</summary>
     protected override async void OnClosing(CancelEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
         base.OnClosing(e);
-        if (e.Cancel || (!_viewModel.Analysis.IsRunning && !_viewModel.Removal.IsRunning))
+        if (e.Cancel || (!_viewModel.Analysis.IsRunning && !_viewModel.Removal.IsRunning && !_viewModel.Purge.IsRunning && !_viewModel.Quarantine.IsRestoring))
             return;
         e.Cancel = true;
-        await Task.WhenAll(_viewModel.Analysis.StopAsync(), _viewModel.Removal.StopAsync());
+        await Task.WhenAll(_viewModel.Analysis.StopAsync(), _viewModel.Removal.StopAsync(), _viewModel.Purge.StopAsync(), _viewModel.Quarantine.StopAsync());
         // Fora do evento atual: o WPF não aceita Close() enquanto ainda processa este fechamento.
         await Dispatcher.InvokeAsync(Close);
     }

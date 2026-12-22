@@ -27,6 +27,9 @@
         <DataTemplate DataType="{x:Type vm:RemovalViewModel}">
             <views:RemovalPage />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PurgeViewModel}">
+            <views:PurgePage />
+        </DataTemplate>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding OpenAnalysisCommand}" />

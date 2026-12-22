@@ -17,6 +17,12 @@ public enum EntryState
 
     /// <summary>Depois de uma interrupção, o arquivo não foi achado nem na origem nem na quarentena (ex.: unidade desconectada).</summary>
     Unconfirmed,
+
+    /// <summary>Intenção de apagar de vez da quarentena.</summary>
+    Deleting,
+
+    /// <summary>Apagado de vez. Não há como voltar.</summary>
+    Deleted,
 }
 
 public enum OperationStatus
@@ -36,6 +42,8 @@ public enum OperationStatus
 /// <param name="Item">Caminho do item da lista a que o arquivo pertence.</param>
 /// <param name="Quarantine">Null se a operação nem chegou a tentar mover.</param>
 /// <param name="Sha256">Calculado com o arquivo aberto, logo antes de mover.</param>
+/// <param name="Copies">Cópias idênticas que ficaram. Vazio se não era um duplicado; null em registros antigos, que não diziam.</param>
+/// <param name="RestoredTo">Onde foi devolvido, se com outro nome.</param>
 public sealed record OperationEntry(
     int Number,
     string Item,
@@ -44,7 +52,9 @@ public sealed record OperationEntry(
     string? Sha256,
     FileStamp Stamp,
     EntryState State,
-    RemovalRefusal? Reason = null)
+    RemovalRefusal? Reason = null,
+    IReadOnlyList<string>? Copies = null,
+    string? RestoredTo = null)
 {
     /// <summary>Pode haver um arquivo na quarentena para devolver.</summary>
     public bool CanRestore => Quarantine is not null && State is (EntryState.Moved or EntryState.Unconfirmed);
@@ -53,7 +63,7 @@ public sealed record OperationEntry(
 /// <summary>Registro completo de uma operação, como gravado no disco.</summary>
 public sealed record OperationRecord(string Id, DateTimeOffset StartedUtc, OperationStatus Status, IReadOnlyList<OperationEntry> Entries)
 {
-    public bool NeedsReconciliation => Status == OperationStatus.Running || Entries.Any(e => e.State is EntryState.Moving or EntryState.Restoring);
+    public bool NeedsReconciliation => Status == OperationStatus.Running || Entries.Any(e => e.State is EntryState.Moving or EntryState.Restoring or EntryState.Deleting);
 
     public bool CanRestore => Entries.Any(e => e.CanRestore);
 

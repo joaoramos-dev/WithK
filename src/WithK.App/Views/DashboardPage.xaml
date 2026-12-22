@@ -35,6 +35,11 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <DockPanel Margin="0,0,0,18" Visibility="{Binding HasQuarantine, Converter={StaticResource Visible}}">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Ver quarentena" Command="{Binding OpenQuarantineCommand}" Margin="16,0,0,0" />
+                <TextBlock Text="{Binding QuarantineText}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" />
+            </DockPanel>
+
             <!-- Sem análise -->
             <Border Style="{StaticResource Card}" Padding="24,28" Margin="0,8,0,0" Visibility="{Binding HasSummary, Converter={StaticResource Hidden}}">
                 <StackPanel>

@@ -1,5 +1,6 @@
 using System.IO;
 using WithK.App.Design;
+using WithK.Application.Cleanup;
 using WithK.Domain.Cleanup;
 using WithK.Domain.Risk;
 
@@ -33,8 +34,50 @@ public sealed record RemovalRowViewModel(string Title, string Detail = "", strin
         Section(rows, "Não saíram", record.Entries.Where(e => e.State == EntryState.NotMoved)
             .Select(e => Row(e.Source, Formatting.Explain(e.Reason ?? RemovalRefusal.NotReached), Formatting.Size(e.Stamp.Length), problem: true)));
         Section(rows, "Na quarentena", ByItem(record.Entries.Where(e => e.State == EntryState.Moved && e.Reason is null)));
-        Section(rows, "De volta ao local de origem", ByItem(record.Entries.Where(e => e.State == EntryState.Restored)));
+        Section(rows, "De volta com outro nome", record.Entries.Where(e => e is { State: EntryState.Restored, RestoredTo: not null }).Select(e => Row(e.RestoredTo!, "O nome original já estava em uso.", Formatting.Size(e.Stamp.Length))));
+        Section(rows, "De volta ao local de origem", ByItem(record.Entries.Where(e => e is { State: EntryState.Restored, RestoredTo: null })));
+        Section(rows, "Excluídos para sempre", ByItem(record.Entries.Where(e => e.State == EntryState.Deleted)));
         return rows;
+    }
+
+    /// <summary>Primeiro o que pode ser a última cópia: é o que merece mais atenção.</summary>
+    public static IReadOnlyList<RemovalRowViewModel> Of(PurgePlan plan, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var rows = new List<RemovalRowViewModel>();
+        Section(rows, "Podem ser a última cópia", plan.Items.Where(i => i.MayBeLast).Select(i => Row(i, now)));
+        Section(rows, "Não podem ser excluídos agora", Kept(plan.Refused.Concat(plan.Items.SelectMany(i => i.Kept)), RemovalRefusal.NotFound));
+        Section(rows, "Serão excluídos para sempre", plan.Items.Where(i => !i.MayBeLast).Select(i => Row(i, now)));
+        return rows;
+    }
+
+    public static IReadOnlyList<RemovalRowViewModel> Of(PurgeResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        var rows = new List<RemovalRowViewModel>();
+        Section(rows, "Não foram excluídos", Kept(result.Entries.Where(e => e.State != EntryState.Deleted), RemovalRefusal.NotReached));
+        Section(rows, "Excluídos para sempre", ByItem(result.Entries.Where(e => e.State == EntryState.Deleted)));
+        return rows;
+    }
+
+    private static IEnumerable<RemovalRowViewModel> Kept(IEnumerable<OperationEntry> entries, RemovalRefusal otherwise) =>
+        entries.Select(e => Row(e.Source, Formatting.Explain(e.Reason ?? otherwise), Formatting.Size(e.Stamp.Length), problem: true));
+
+    private static RemovalRowViewModel Row(PurgeItem item, DateTimeOffset now)
+    {
+        var details = new List<string> { "Guardado " + Formatting.Ago(item.Item.MovedUtc, now) };
+        if (item.Files.Count > 1)
+            details.Add(Formatting.Count(item.Files.Count, "arquivo", "arquivos"));
+        if (item.HasOtherLinks)
+            details.Add("os mesmos dados têm outro nome fora da quarentena, então o espaço não é liberado");
+        details.AddRange(item.Copy switch
+        {
+            CopyCheck.Confirmed => ["fica a cópia " + item.Keeper!.Path],
+            CopyCheck.Missing => ["saiu como duplicado, mas nenhuma cópia igual foi encontrada agora"],
+            CopyCheck.Unknown => ["o registro desta operação é de uma versão anterior e não diz se há outra cópia"],
+            _ => Array.Empty<string>(),
+        });
+        return Row(item.Item.Path, string.Join("  ·  ", details), Formatting.Size(item.Bytes), item.MayBeLast);
     }
 
     private static bool IsLow(PlannedItem item) => item.Item.Confidence is null or Confidence.Low;

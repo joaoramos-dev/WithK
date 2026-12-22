@@ -37,5 +37,51 @@ internal sealed class DurableLines : IDisposable
         _stream.Flush(flushToDisk: true);
     }
 
+    /// <summary>Lê mesmo enquanto outra janela do WithK escreve. Uma linha cortada por uma queda é ignorada.</summary>
+    public static IEnumerable<T> Read<T>(string path)
+        where T : class
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 0, FileOptions.SequentialScan);
+        var buffer = new byte[1 << 17];
+        var used = 0;
+        while (true)
+        {
+            var read = stream.Read(buffer, used, buffer.Length - used);
+            used += read;
+            var start = 0;
+            // A última linha pode não ter o fim gravado: também é tentada, e ignorada se estiver cortada.
+            while (start < used)
+            {
+                var end = Array.IndexOf(buffer, (byte)'\n', start, used - start);
+                if (end < 0 && read > 0)
+                    break;
+                if (end < 0)
+                    end = used;
+                if (Parse<T>(buffer.AsSpan(start, end - start)) is { } line)
+                    yield return line;
+                start = Math.Min(end + 1, used);
+            }
+            if (read == 0)
+                yield break;
+            Buffer.BlockCopy(buffer, start, buffer, 0, used - start);
+            used -= start;
+            if (used == buffer.Length)
+                Array.Resize(ref buffer, buffer.Length * 2);
+        }
+    }
+
+    private static T? Parse<T>(ReadOnlySpan<byte> line)
+        where T : class
+    {
+        try
+        {
+            return line.IsEmpty ? null : JsonSerializer.Deserialize<T>(line, Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public void Dispose() => _stream.Dispose();
 }

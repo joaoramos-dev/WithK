@@ -18,9 +18,11 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
         System = system ?? FakeSystem.Typical();
         Selection = new SelectionViewModel(Session);
         Removal = new RemovalViewModel(System.CreatePlanner(), System.CreateExecutor(), System.CreateRecovery(), Session, Selection, this, System.Clock, NullLogger<RemovalViewModel>.Instance);
-        History = new HistoryViewModel(Removal);
+        Purge = new PurgeViewModel(System.CreatePurger(), Session, System.Clock, NullLogger<PurgeViewModel>.Instance);
+        Quarantine = new QuarantineViewModel(System.CreateCatalog(), System.CreateRecovery(), Purge, Session, System.Clock, NullLogger<QuarantineViewModel>.Instance);
+        History = new HistoryViewModel(Removal, Purge, Quarantine);
         Results = new ResultsViewModel(Session, Selection, Removal, this);
-        Dashboard = new DashboardViewModel(Session, Results, this, System.Clock);
+        Dashboard = new DashboardViewModel(Session, Results, Quarantine, this, System.Clock);
         Analysis = new AnalysisViewModel(System.CreateRunner(), Session, this, this, new AnalysisDefaults(SyntheticSystem.Profile), NullLogger<AnalysisViewModel>.Instance);
     }
 
@@ -37,6 +39,10 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     public RemovalViewModel Removal { get; }
 
     public HistoryViewModel History { get; }
+
+    public PurgeViewModel Purge { get; }
+
+    public QuarantineViewModel Quarantine { get; }
 
     public AnalysisViewModel Analysis { get; }
 
@@ -59,7 +65,7 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     /// <summary>Janela real, fora da área visível e sem tomar o foco de quem está usando o computador.</summary>
     public ShellWindow Open(double width = 1240, double height = 800)
     {
-        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, History, Removal))
+        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, History, Removal, Purge))
         {
             WindowStartupLocation = global::System.Windows.WindowStartupLocation.Manual,
             Left = -20_000,

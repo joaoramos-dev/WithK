@@ -2,7 +2,7 @@
 
 Aplicação desktop para Windows que analisa o armazenamento, identifica desperdício real de espaço e recomenda remoções explicáveis, com segurança acima do espaço recuperado.
 
-**Estado atual: Fase 09 (remoção segura e quarentena).** A interface mostra o uso das unidades, executa a análise e lista os itens com a recomendação e o motivo de cada um. Você pode marcar itens, um a um ou por grupos seguros, revisar o que sairia e, depois de confirmar, mover para uma quarentena recuperável. Por trás dela estão a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados. O app nunca exclui arquivos. Ele só os move para `<unidade>\.withk\quarantine`, depois da sua confirmação, com registro e opção de desfazer. Isso ainda não libera espaço: esvaziar a quarentena fica para a Fase 10. Planejamento e decisões em [`docs/`](docs/):
+**Estado atual: Fase 10 (histórico, restauração e esvaziamento da quarentena).** A interface mostra o uso das unidades, executa a análise e lista os itens com a recomendação e o motivo de cada um. Você pode marcar itens, um a um ou por grupos seguros, revisar o que sairia e, depois de confirmar, mover para uma quarentena recuperável. Por trás dela estão a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados. Depois da sua confirmação, o app move os arquivos para `<unidade>\.withk\quarantine`, com registro e opção de devolver. Isso não libera espaço. No Histórico, você escolhe o que devolver e o que excluir para sempre. A exclusão definitiva só alcança o que já está na quarentena, exige uma confirmação própria e nunca é automática. Planejamento e decisões em [`docs/`](docs/):
 
 - [Fase 01: arquitetura, stack e planejamento](docs/fase-01-arquitetura.md) (aprovada)
 - [Fase 02: estrutura do projeto e infraestrutura](docs/fase-02-plano.md)
@@ -13,6 +13,7 @@ Aplicação desktop para Windows que analisa o armazenamento, identifica desperd
 - [Fase 07: interface e dashboard](docs/fase-07-plano.md)
 - [Fase 08: recomendações e seleção](docs/fase-08-plano.md)
 - [Fase 09: remoção segura e quarentena](docs/fase-09-plano.md)
+- [Fase 10: histórico, restauração e esvaziamento da quarentena](docs/fase-10-plano.md)
 
 ## Stack
 

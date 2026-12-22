@@ -36,8 +36,11 @@ public sealed partial class FakeSystem : IFileSystemScanner, IFileIdentityReader
     {
         var date = Clock.UtcNow.AddDays(-ageDays);
         var entry = new FileEntry(Path.GetDirectoryName(path)!, Path.GetFileName(path), size, date, date, date, FileAttributes.Normal);
-        _files.Add(entry);
-        _byPath[path] = ((ulong)_files.Count, content == 0 ? -_files.Count : content, entry);
+        lock (_byPath)
+        {
+            _files.Add(entry);
+            _byPath[path] = ((ulong)_files.Count, content == 0 ? -_files.Count : content, entry);
+        }
         return this;
     }
 
