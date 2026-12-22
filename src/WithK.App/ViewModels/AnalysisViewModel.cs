@@ -68,6 +68,7 @@ public sealed partial class AnalysisViewModel : PageViewModel, IDisposable
         _picker = picker;
         _logger = logger;
         Roots = [defaults.Root];
+        session.ActivityChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
         Roots.CollectionChanged += (_, _) => StartCommand.NotifyCanExecuteChanged();
     }
 
@@ -129,10 +130,10 @@ public sealed partial class AnalysisViewModel : PageViewModel, IDisposable
     [RelayCommand]
     private void ShowResults() => NavigateTo(PageKey.Results);
 
-    private bool CanStart() => !IsRunning && Roots.Count > 0;
+    private bool CanStart() => !IsRunning && Roots.Count > 0 && _session.Activity == SessionActivity.None;
 
     [RelayCommand(CanExecute = nameof(CanStart))]
-    private Task StartAsync() => _running = RunAsync();
+    private Task StartAsync() => _session.TryBegin(SessionActivity.Analysis) ? _running = RunAsync() : Task.CompletedTask;
 
     private bool CanCancel() => IsRunning && !IsCancelling;
 
@@ -187,6 +188,7 @@ public sealed partial class AnalysisViewModel : PageViewModel, IDisposable
             _cancellation = null;
             IsRunning = false;
             IsCancelling = false;
+            _session.End();
             await stopClock.CancelAsync();
             await clock;
         }

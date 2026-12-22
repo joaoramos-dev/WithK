@@ -9,7 +9,8 @@ using WithK.Domain;
 namespace WithK.Architecture.Tests;
 
 /// <summary>
-/// Nenhum código apaga ou move arquivos, exceto o que cuida dos dados do próprio WithK. Lê o código compilado: uma
+/// Nenhum código apaga arquivos do usuário, e só um caminho os move: confirmação na tela de revisão, executor (ou
+/// desfazer), arquivo preso e renomeação. Lê o código compilado: uma
 /// chamada nova reprova aqui, mesmo que nenhum outro teste a execute.
 /// </summary>
 public class ReadOnlyTests
@@ -24,8 +25,38 @@ public class ReadOnlyTests
         Assert.Empty(Calls(DomainAssembly.Reference));
         Assert.Empty(Calls(ApplicationAssembly.Reference));
         Assert.Empty(Calls(typeof(WithK.App.CompositionRoot).Assembly));
-        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
+        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
     }
+
+    [Fact]
+    public void Only_a_confirmation_on_the_review_screen_can_move_user_files()
+    {
+        var app = typeof(WithK.App.CompositionRoot).Assembly;
+        var infrastructure = typeof(WithK.Infrastructure.SystemClock).Assembly;
+        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, infrastructure, app];
+
+        Assert.Equal(["RemovalViewModel"], Callers(all, "RemovalApproval", "Grant"));
+        Assert.Equal(["RemovalViewModel"], Callers(all, "RemovalExecutor", "ExecuteAsync"));
+        Assert.Equal(["RemovalViewModel"], Callers(all, "OperationRecovery", "RestoreAsync"));
+        Assert.Equal(["OperationRecovery", "RemovalExecutor"], Callers(all, "IHeldFile", "MoveTo"));
+        Assert.Equal(["FileHolder"], Callers(all, "NativeFile", "Rename"));
+    }
+
+    /// <summary>Tipos que chamam um método, no próprio assembly dele ou em outro.</summary>
+    private static List<string> Callers(IEnumerable<Assembly> assemblies, string type, string method) => [.. assemblies.SelectMany(assembly =>
+    {
+        using var file = File.OpenRead(assembly.Location);
+        using var pe = new PEReader(file);
+        var md = pe.GetMetadataReader();
+        var targets = md.MemberReferences
+            .Where(h => md.GetString(md.GetMemberReference(h).Name) == method && TypeName(md, md.GetMemberReference(h).Parent) == type)
+            .Select(h => MetadataTokens.GetToken(h))
+            .Concat(md.MethodDefinitions
+                .Where(h => md.GetString(md.GetMethodDefinition(h).Name) == method && md.GetString(md.GetTypeDefinition(md.GetMethodDefinition(h).GetDeclaringType()).Name) == type)
+                .Select(h => MetadataTokens.GetToken(h)))
+            .ToDictionary(t => t, _ => method);
+        return Uses(pe, md, targets).Select(u => u.Owner).ToList();
+    }).Distinct().Order(StringComparer.Ordinal)];
 
     private static List<string> Calls(Assembly assembly)
     {
@@ -36,12 +67,20 @@ public class ReadOnlyTests
             .Where(h => Methods.Contains(md.GetString(md.GetMemberReference(h).Name)) && TypeName(md, md.GetMemberReference(h).Parent) is { } t && Types.Contains(t))
             .ToDictionary(h => MetadataTokens.GetToken(h), h => md.GetString(md.GetMemberReference(h).Name));
 
-        var found = new SortedSet<string>(StringComparer.Ordinal);
+        var found = new SortedSet<string>(Uses(pe, md, forbidden).Select(u => $"{u.Owner}: {u.Name}"), StringComparer.Ordinal);
         foreach (var method in md.MethodDefinitions.Select(md.GetMethodDefinition))
         {
             var import = method.GetImport();
             if (!import.Name.IsNil && md.GetString(import.Name) is var native && Native.Any(n => native.StartsWith(n, StringComparison.OrdinalIgnoreCase)))
                 found.Add($"{Owner(md, method)}: {native}");
+        }
+        return [.. found];
+    }
+
+    private static IEnumerable<(string Owner, string Name)> Uses(PEReader pe, MetadataReader md, Dictionary<int, string> targets)
+    {
+        foreach (var method in md.MethodDefinitions.Select(md.GetMethodDefinition))
+        {
             if (method.RelativeVirtualAddress == 0)
                 continue;
             var il = pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes() ?? [];
@@ -49,11 +88,10 @@ public class ReadOnlyTests
             {
                 // call, callvirt, ou ldftn (0xFE 0x06), usado quando o método é passado como delegate.
                 if ((il[i] is 0x28 or 0x6F || (il[i] == 0x06 && i > 0 && il[i - 1] == 0xFE))
-                    && forbidden.TryGetValue(BinaryPrimitives.ReadInt32LittleEndian(il.AsSpan(i + 1)), out var name))
-                    found.Add($"{Owner(md, method)}: {name}");
+                    && targets.TryGetValue(BinaryPrimitives.ReadInt32LittleEndian(il.AsSpan(i + 1)), out var name))
+                    yield return (Owner(md, method), name);
             }
         }
-        return [.. found];
     }
 
     private static string? TypeName(MetadataReader md, EntityHandle parent) =>

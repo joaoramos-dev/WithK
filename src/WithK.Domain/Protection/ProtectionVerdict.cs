@@ -34,6 +34,7 @@ public sealed record ProtectionVerdict(ProtectionLevel Level, string RuleId, str
 public static class ProtectionRules
 {
     public const string PathSafety = "path-safety";
+    public const string Quarantine = "quarantine";
     public const string SystemArea = "system-area";
     public const string SystemFile = "system-file";
     public const string SyncFolder = "sync-folder";

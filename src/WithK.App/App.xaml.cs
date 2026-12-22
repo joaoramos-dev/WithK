@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using WithK.App.Design;
 using WithK.App.Services;
 using WithK.App.Shell;
+using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
 
 namespace WithK.App;
@@ -32,6 +33,7 @@ public partial class App : System.Windows.Application
         var window = _services.GetRequiredService<ShellWindow>();
         MainWindow = window;
         window.Show();
+        _ = _services.GetRequiredService<RemovalViewModel>().RecoverAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -63,7 +65,7 @@ public partial class App : System.Windows.Application
         if (_logger != null)
             AppLog.UiException(_logger, e.Exception);
         MessageBox.Show(
-            "Ocorreu um erro inesperado. Nenhuma operação em arquivos foi executada por causa dele.\n\n" + e.Exception.Message,
+            "Ocorreu um erro inesperado.\n\n" + e.Exception.Message + "\n\nArquivos só saem do lugar depois da sua confirmação, e cada operação fica registrada em Histórico.",
             "WithK", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

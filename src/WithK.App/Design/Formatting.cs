@@ -1,5 +1,6 @@
 using System.Globalization;
 using WithK.Domain.Classification;
+using WithK.Domain.Cleanup;
 using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 
@@ -69,6 +70,33 @@ public static class Formatting
         RecommendedAction.Keep => "Melhor manter",
         RecommendedAction.Informational => "Só informativo",
         _ => "Não mexer",
+    };
+
+    /// <summary>Por que um arquivo ficou, em uma frase.</summary>
+    public static string Explain(RemovalRefusal refusal) => refusal switch
+    {
+        RemovalRefusal.NotFound => "Não está mais neste local.",
+        RemovalRefusal.Changed => "Mudou desde a última conferência.",
+        RemovalRefusal.InUse => "Está aberto em outro programa.",
+        RemovalRefusal.OwnerRunning => "A aplicação dona está aberta. Feche-a e revise de novo.",
+        RemovalRefusal.Protected => "Está protegido.",
+        RemovalRefusal.RuleChanged => "A regra que permitia a saída não vale mais.",
+        RemovalRefusal.OutOfScope => "Está fora dos locais analisados.",
+        RemovalRefusal.Link => "O caminho passa por um link para outro lugar.",
+        RemovalRefusal.CloudOnly => "O conteúdo está só na nuvem.",
+        RemovalRefusal.OtherLinks => "Os mesmos dados aparecem em um caminho que a análise não viu.",
+        RemovalRefusal.AccessDenied => "O Windows negou o acesso.",
+        RemovalRefusal.VolumeNotSupported => "Esta unidade não permite mover com segurança.",
+        RemovalRefusal.QuarantineUnsafe => "A pasta de quarentena desta unidade não é segura.",
+        RemovalRefusal.NoCopyLeft => "Nenhuma outra cópia idêntica pôde ser confirmada.",
+        RemovalRefusal.NothingToMove => "Nada neste item pode sair agora.",
+        RemovalRefusal.NotSelectable => "As regras não permitem que este item saia.",
+        RemovalRefusal.DestinationExists => "Já existe um arquivo com o mesmo nome no destino.",
+        RemovalRefusal.ReadError => "Não foi possível ler o arquivo.",
+        RemovalRefusal.NotReached => "A operação parou antes de chegar a ele.",
+        RemovalRefusal.JournalFailed => "O registro não pôde ser gravado, e sem ele nada é movido.",
+        RemovalRefusal.UnexpectedLocation => "O Windows não confirmou onde o arquivo ficou.",
+        _ => throw new ArgumentOutOfRangeException(nameof(refusal), refusal, null),
     };
 
     public static string Name(Confidence confidence) => confidence switch

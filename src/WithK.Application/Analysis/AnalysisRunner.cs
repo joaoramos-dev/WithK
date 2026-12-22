@@ -45,7 +45,7 @@ public sealed class AnalysisRunner(
         var watch = Stopwatch.StartNew();
 
         report.Enter(AnalysisStep.SystemContext);
-        var prepared = await context.PrepareAsync(ct).ConfigureAwait(false);
+        var prepared = await context.PrepareAsync(cancellationToken: ct).ConfigureAwait(false);
 
         report.Enter(AnalysisStep.Scan);
         var found = await discovery.RunAsync(
@@ -81,7 +81,10 @@ public sealed class AnalysisRunner(
             found.IssueCount - found.LinksNotFollowed, found.LinksNotFollowed, found.CloudPlaceholderCount,
             duplicates.Unverified.Count, duplicates.Skips.Count, result.UsageSkipped, result.Cuts,
             [.. found.Issues.Where(i => i.Kind is not (ScanIssueKind.LinkNotFollowed or ScanIssueKind.CloudDirectoryNotEntered)).Take(MaxSamples)]);
-        return new AnalysisReport(AnalysisSummary.Create(found, result.Items, clock.UtcNow, watch.Elapsed), result.Items, gaps);
+        return new AnalysisReport(AnalysisSummary.Create(found, result.Items, clock.UtcNow, watch.Elapsed), result.Items, gaps)
+        {
+            Scope = new AnalysisScope(found.Roots, found.Exclusions, [.. found.CloudDirectories]),
+        };
     }
 
     /// <summary>Repassa na hora, no mesmo thread. Progress&lt;T&gt; poderia entregar fora de ordem.</summary>

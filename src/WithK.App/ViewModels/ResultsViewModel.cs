@@ -41,6 +41,7 @@ public sealed partial class FilterOption<T>(T? value, string text, Action<Filter
 public sealed partial class ResultsViewModel : PageViewModel
 {
     private readonly AnalysisSession _session;
+    private readonly RemovalViewModel _removal;
     private readonly IFileRevealer _revealer;
     private IReadOnlyList<ResultItemViewModel> _all = [];
     private ItemCategory? _category;
@@ -81,12 +82,13 @@ public sealed partial class ResultsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     private string _message = "";
 
-    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, IFileRevealer revealer)
+    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, RemovalViewModel removal, IFileRevealer revealer)
         : base(PageKey.Results, "Resultados")
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(selection);
         _session = session;
+        _removal = removal;
         _revealer = revealer;
         Actions =
         [
@@ -97,6 +99,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         Selection = selection;
         selection.Changed += (_, _) => OnSelectionChanged();
         session.Changed += (_, _) => Load();
+        session.ActivityChanged += (_, _) => ReviewCommand.NotifyCanExecuteChanged();
         Load();
     }
 
@@ -221,6 +224,16 @@ public sealed partial class ResultsViewModel : PageViewModel
         Categories[0].IsSelected = true;
     }
 
+    private bool CanReview() => Selection.HasMarks && _session.Activity == SessionActivity.None;
+
+    /// <summary>Abre a revisão do que está marcado. Nada é movido sem a confirmação de lá.</summary>
+    [RelayCommand(CanExecute = nameof(CanReview))]
+    private Task ReviewAsync()
+    {
+        NavigateTo(PageKey.Removal);
+        return _removal.ReviewAsync();
+    }
+
     [RelayCommand]
     private void NewAnalysis() => NavigateTo(PageKey.Analysis);
 
@@ -256,6 +269,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     {
         if (!Selection.HasMarks)
             OnlyMarked = false;
+        ReviewCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(HiddenMarksText));
     }
 

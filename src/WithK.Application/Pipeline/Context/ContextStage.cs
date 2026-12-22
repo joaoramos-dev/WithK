@@ -17,9 +17,10 @@ public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleS
     private const int CancellationCheckInterval = 256;
 
     /// <summary>Captura o sistema e o catálogo antes da varredura.</summary>
-    public Task<PreparedContext> PrepareAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
+    /// <param name="cloudDirectories">Pastas de nuvem já conhecidas, que o registro do Windows pode não listar.</param>
+    public Task<PreparedContext> PrepareAsync(IReadOnlyList<string>? cloudDirectories = null, CancellationToken cancellationToken = default) => Task.Run(() =>
     {
-        var system = systemContext.Capture(cancellationToken);
+        var system = WithCloud(systemContext.Capture(cancellationToken), cloudDirectories ?? []);
         var catalog = appRules.Load();
         return new PreparedContext(system, catalog, new ProtectionPolicy(system, catalog));
     }, cancellationToken);
@@ -31,12 +32,15 @@ public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleS
         return Task.Run(() => Analyze(discovery, fingerprint, prepared, cancellationToken), cancellationToken);
     }
 
+    private static SystemSnapshot WithCloud(SystemSnapshot system, IEnumerable<string> directories) =>
+        system with { SyncRoots = [.. system.SyncRoots, .. directories.Select(d => new SyncRoot("provedor de nuvem", d))] };
+
     private ContextResult Analyze(DiscoverySnapshot discovery, FingerprintResult? fingerprint, PreparedContext? prepared, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
         var system = prepared?.System ?? systemContext.Capture(ct);
         // Pastas com tag de nuvem vistas na varredura são protegidas mesmo que o provedor não esteja no registro.
-        system = system with { SyncRoots = [.. system.SyncRoots, .. discovery.CloudDirectories.Select(d => new SyncRoot("provedor de nuvem", d))] };
+        system = WithCloud(system, discovery.CloudDirectories);
         var catalog = prepared?.Catalog ?? appRules.Load();
         var policy = new ProtectionPolicy(system, catalog);
 

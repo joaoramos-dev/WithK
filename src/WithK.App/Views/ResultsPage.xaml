@@ -164,8 +164,9 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <Button Style="{StaticResource Button.Secondary}" Content="{Binding OnlyMarkedText}" Command="{Binding ToggleOnlyMarkedCommand}" />
-                        <Button Style="{StaticResource Button.Ghost}" Content="Desmarcar tudo" Command="{Binding Selection.ClearCommand}" Padding="10,7" Margin="4,0,0,0" />
+                        <Button Style="{StaticResource Button.Primary}" Content="Revisar…" Command="{Binding ReviewCommand}" />
+                        <Button Style="{StaticResource Button.Secondary}" Content="{Binding OnlyMarkedText}" Command="{Binding ToggleOnlyMarkedCommand}" Margin="8,0,0,0" />
+                        <Button Style="{StaticResource Button.Ghost}" Content="Desmarcar" Command="{Binding Selection.ClearCommand}" Padding="8,7" ToolTip="Desmarcar todos os itens" AutomationProperties.Name="Desmarcar todos os itens" />
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="{Binding Selection.Message, NotifyOnTargetUpdated=True}" Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Warning}" Margin="0,0,0,4"
@@ -175,7 +176,7 @@
                             <TextBlock Text="{Binding Selection.BytesText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,3,0,0" />
                             <TextBlock Text="{Binding HiddenMarksText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" Margin="0,3,0,0"
                                        Visibility="{Binding HiddenMarksText.Length, Converter={StaticResource Shown}}" />
-                            <TextBlock Text="Esta versão ainda não remove nada: marcar só mostra quanto espaço seria liberado." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            <TextBlock Text="Nada sai do lugar sem a sua confirmação." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
                         </StackPanel>
                     </StackPanel>
                 </DockPanel>

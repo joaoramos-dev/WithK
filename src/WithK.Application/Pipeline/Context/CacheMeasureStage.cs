@@ -17,7 +17,11 @@ public sealed record MeasuredItem(
     long EligibleBytes,
     long EligibleFiles,
     long ProtectedFiles,
-    DateTimeOffset NewestActivityUtc);
+    DateTimeOffset NewestActivityUtc)
+{
+    /// <summary>Só quando o item é um arquivo.</summary>
+    public FileStamp? Stamp { get; init; }
+}
 
 /// <summary>
 /// Percorre de novo só as pastas de cache reconhecidas e avalia cada arquivo com a política de proteção.
@@ -81,6 +85,7 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
         private long _eligibleBytes, _eligibleFiles, _protectedFiles;
         private DateTimeOffset _newest = DateTimeOffset.MinValue;
         private ProtectionVerdict? _eligible, _protected;
+        private FileStamp? _stamp;
 
         public bool IsFolder { get; set; }
 
@@ -96,6 +101,7 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
                 return;
             }
             _eligible ??= verdict;
+            _stamp = FileStamp.Of(entry);
             _eligibleFiles++;
             _eligibleBytes += entry.Length;
         }
@@ -105,6 +111,6 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
         public MeasuredItem ToItem() => new(
             area, path, IsFolder,
             _eligible ?? _protected ?? ProtectionVerdict.Protect(ProtectionRules.PathSafety, "Não foi possível ler o conteúdo."),
-            _eligibleBytes, _eligibleFiles, _protectedFiles, _newest);
+            _eligibleBytes, _eligibleFiles, _protectedFiles, _newest) { Stamp = IsFolder ? null : _stamp };
     }
 }

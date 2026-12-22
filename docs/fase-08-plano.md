@@ -1,6 +1,6 @@
 # WithK — Fase 08: Recomendações e seleção
 
-Status: **implementada em 22/12/2026, com as três opções recomendadas. Aguardando aprovação.** Os [resultados](#resultados) estão no final.
+Status: **implementada em 22/12/2026, com as três opções recomendadas, e aprovada.** Os [resultados](#resultados) estão no final.
 
 ## Objetivo
 

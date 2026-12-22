@@ -6,19 +6,22 @@ namespace WithK.App.ViewModels;
 public sealed partial class ShellViewModel : ObservableObject
 {
     private readonly ResultsViewModel _results;
+    private readonly IReadOnlyList<PageViewModel> _all;
 
     [ObservableProperty]
     private PageViewModel _current;
 
-    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history)
+    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history, RemovalViewModel removal)
     {
         ArgumentNullException.ThrowIfNull(dashboard);
         Analysis = analysis;
         _results = results;
+        Removal = removal;
         Pages = [dashboard, analysis, results, history];
-        foreach (var page in Pages)
+        _all = [.. Pages, removal];
+        foreach (var page in _all)
         {
-            page.NavigationRequested += (_, key) => Navigate(Pages.First(p => p.Key == key));
+            page.NavigationRequested += (_, key) => Navigate(PageOf(key));
             // O item do menu só muda IsCurrent. Um comando não serve: leitores de tela mudam o estado sem clicar.
             page.PropertyChanged += (_, e) =>
             {
@@ -31,11 +34,16 @@ public sealed partial class ShellViewModel : ObservableObject
         dashboard.OnActivated();
     }
 
+    /// <summary>Páginas do menu.</summary>
     public IReadOnlyList<PageViewModel> Pages { get; }
+
+    public RemovalViewModel Removal { get; }
 
     public AnalysisViewModel Analysis { get; }
 
     public string Version { get; } = "v" + (typeof(ShellViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
+
+    public PageViewModel PageOf(PageKey key) => _all.First(p => p.Key == key);
 
     [RelayCommand]
     private void Navigate(PageViewModel? page)

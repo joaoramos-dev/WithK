@@ -1,3 +1,4 @@
+using WithK.Domain.Cleanup;
 using WithK.Domain.Files;
 
 namespace WithK.Application.Abstractions;
@@ -28,7 +29,7 @@ public sealed record ScanRequest
 
     public int MaxParallelism { get; }
 
-    public bool IsExcluded(string directory) => Exclusions.Any(e => PathScope.IsSameOrUnder(directory, e));
+    public bool IsExcluded(string directory) => QuarantineArea.Contains(directory) || Exclusions.Any(e => PathScope.IsSameOrUnder(directory, e));
 
     private static string Normalize(string path)
     {

@@ -97,6 +97,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 Kind = !m.IsFolder ? ItemKind.File : temporary ? ItemKind.TemporaryFolder : ItemKind.CacheFolder,
                 Verdict = m.Verdict,
                 SizeBytes = m.EligibleBytes,
+                Stamp = m.Stamp,
                 ActivityUtc = m.NewestActivityUtc,
                 IsTemporaryArea = temporary,
                 OwnerRunning = OwnerRunning(m.Verdict),
@@ -158,7 +159,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
             var main = paths.FirstOrDefault(p => p.Verdict.IsProtected) ?? paths[0];
             var others = paths.Where(p => !ReferenceEquals(p, main)).ToList();
             var allLinks = identity.LinkCount <= paths.Count;
-            Add(main, allLinks ? bytes : 0, i => i with { DuplicateGroup = group, OtherPaths = [.. others.Select(o => o.Path)] }, others);
+            Add(main, allLinks ? bytes : 0, i => i with { Identity = identity, DuplicateGroup = group, OtherPaths = [.. others.Select(o => o.Path)] }, others);
         }
 
         private static bool AllLinksKnown(PhysicalCopy copy) => copy.Identity.LinkCount <= copy.Paths.Count;
@@ -223,6 +224,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 Kind = ItemKind.File,
                 Verdict = verdict,
                 SizeBytes = e.Length,
+                Stamp = FileStamp.Of(e),
                 ActivityUtc = e.ActivityUtc,
                 LastAccessUtc = TracksLastAccess(path) ? e.LastAccessUtc : null,
                 FolderActivityUtc = discovery.Status == DiscoveryStatus.Completed && discovery.Directories.TryGetValue(e.Directory, out var folder) && folder.Files > 1

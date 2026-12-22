@@ -41,6 +41,9 @@ public sealed record ItemFacts
 
     public long SizeBytes { get; init; }
 
+    /// <summary>Tamanho e datas vistos na análise. Null em pastas: cada arquivo delas é conferido à parte.</summary>
+    public FileStamp? Stamp { get; init; }
+
     /// <summary>Atividade mais recente. Data inválida ou futura conta como recente.</summary>
     public required DateTimeOffset ActivityUtc { get; init; }
 

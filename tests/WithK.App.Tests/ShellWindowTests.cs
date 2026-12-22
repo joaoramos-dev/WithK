@@ -15,7 +15,9 @@ using WithK.App.Design.Controls;
 using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.App.Views;
+using WithK.Domain.Cleanup;
 using WithK.Domain.Recommendations;
+using WithK.Domain.Risk;
 using WithK.TestKit;
 
 namespace WithK.App.Tests;
@@ -31,7 +33,7 @@ public class ShellWindowTests(UiFixture ui)
     private static async Task GoTo(ShellWindow window, PageKey key)
     {
         var shell = Shell(window);
-        shell.NavigateCommand.Execute(shell.Pages.Single(p => p.Key == key));
+        shell.NavigateCommand.Execute(shell.PageOf(key));
         await UiFixture.Settle();
     }
 
@@ -42,15 +44,16 @@ public class ShellWindowTests(UiFixture ui)
         var window = shell.Open();
         foreach (var key in Enum.GetValues<PageKey>())
             await GoTo(window, key);
-        Assert.Single(UiFixture.Find<HistoryPage>(window));
+        Assert.Single(UiFixture.Find<RemovalPage>(window));
 
         await shell.Analysis.StartCommand.ExecuteAsync(null);
         shell.Results.ShowProtected = true;
         foreach (var key in Enum.GetValues<PageKey>())
         {
             await GoTo(window, key);
-            var current = Assert.Single(UiFixture.Find<RadioButton>(window), r => r.GroupName == "nav" && r.IsChecked == true);
-            Assert.Equal(key, ((PageViewModel)current.DataContext).Key);
+            // A revisão não está no menu: nela, nenhum item fica marcado.
+            Assert.Equal(key == PageKey.Removal ? [] : [key], UiFixture.Find<RadioButton>(window)
+                .Where(r => r.GroupName == "nav" && r.IsChecked == true).Select(r => ((PageViewModel)r.DataContext).Key));
         }
 
         await GoTo(window, PageKey.Results);
@@ -84,7 +87,7 @@ public class ShellWindowTests(UiFixture ui)
     });
 
     [Fact]
-    public Task Results_offer_marking_but_no_removal() => ui.Run(async () =>
+    public Task Results_offer_marking_but_only_the_review_can_lead_to_a_removal() => ui.Run(async () =>
     {
         var shell = new TestShell();
         await shell.Analysis.StartCommand.ExecuteAsync(null);
@@ -106,8 +109,63 @@ public class ShellWindowTests(UiFixture ui)
         Assert.All(UiFixture.Find<ButtonBase>(window), b => Assert.DoesNotContain(RemovalWords, w =>
             UiFixture.Find<TextBlock>(b).Select(x => x.Text).Append(AutomationProperties.GetName(b)).Any(x => x.Contains(w, StringComparison.OrdinalIgnoreCase))));
         Assert.Contains(UiFixture.Find<TextBlock>(window), x => x.Text == "Confiança indica a força das evidências, não garantia de segurança.");
-        Assert.Contains(UiFixture.Find<TextBlock>(window), x => x.Text.StartsWith("Esta versão ainda não remove nada", StringComparison.Ordinal));
+        Assert.Contains(UiFixture.Find<TextBlock>(window), x => x.Text.StartsWith("Nada sai do lugar sem", StringComparison.Ordinal));
+        Assert.Contains(UiFixture.Find<Button>(window), b => b.Content is "Revisar…" && b.IsEnabled);
         window.Close();
+    });
+
+    /// <summary>Do botão Revisar até desfazer, com os controles reais.</summary>
+    [Fact]
+    public Task Review_starts_on_the_safe_button_and_leads_to_the_result() => ui.Run(async () =>
+    {
+        var shell = new TestShell();
+        await shell.Analysis.StartCommand.ExecuteAsync(null);
+        shell.Selection.MarkGroupCommand.Execute(shell.Selection.Groups.First(g => g.HasItems));
+        shell.Selection.ToggleCommand.Execute(shell.Results.Items.First(i => i.CanMark && i.Confidence == Confidence.Low && i.Item.DuplicateGroup is null));
+        var window = shell.Open();
+        await GoTo(window, PageKey.Results);
+        await shell.Results.ReviewCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        var page = Assert.Single(UiFixture.Find<RemovalPage>(window));
+        Assert.Same(((Button)page.FindName("BackButton")), FocusManager.GetFocusedElement(window));
+        Assert.All(UiFixture.Find<Button>(page), b => Assert.False(b.IsDefault));
+        Assert.False(((Button)page.FindName("ConfirmButton")).IsEnabled);
+
+        // O leitor de tela marca a caixa sem clicar.
+        ((IToggleProvider)new CheckBoxAutomationPeer((CheckBox)page.FindName("LowConfidence")).GetPattern(PatternInterface.Toggle)).Toggle();
+        await UiFixture.Settle();
+        Assert.True(((Button)page.FindName("ConfirmButton")).IsEnabled);
+        Assert.Empty(shell.System.Operations);
+        await shell.Removal.ConfirmCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        Assert.Equal(RemovalStage.Result, shell.Removal.Stage);
+        Assert.Same(((Button)page.FindName("BackButton")), FocusManager.GetFocusedElement(window));
+        Assert.False(((Button)page.FindName("ConfirmButton")).IsVisible);
+        var rows = UiFixture.Find<ListBoxItem>(page).ToList();
+        Assert.All(rows, r => Assert.True(AutomationProperties.GetName(r).Length > 0));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Closing_during_a_removal_waits_for_the_current_file() => ui.Run(async () =>
+    {
+        var shell = new TestShell();
+        await shell.Analysis.StartCommand.ExecuteAsync(null);
+        foreach (var group in shell.Selection.Groups)
+            shell.Selection.MarkGroupCommand.Execute(group);
+        var window = shell.Open();
+        await shell.Results.ReviewCommand.ExecuteAsync(null);
+        shell.System.OnMove = () => Thread.Sleep(150);
+        _ = shell.Removal.ConfirmCommand.ExecuteAsync(null);
+        await UiFixture.Until(() => shell.System.Moves > 0);
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        window.Close();
+        Assert.False(closed);
+        await UiFixture.Until(() => closed);
+        var record = shell.System.Load(shell.System.Operations.Single())!;
+        Assert.Equal(OperationStatus.Cancelled, record.Status);
+        Assert.DoesNotContain(record.Entries, e => e.State == EntryState.Moving);
     });
 
     [Fact]
@@ -398,6 +456,40 @@ public class ShellWindowTests(UiFixture ui)
         Save("8-protegido");
         await GoTo(window, PageKey.History);
         Save("9-historico");
+
+        shell.Selection.ClearCommand.Execute(null);
+        shell.Results.ClearFiltersCommand.Execute(null);
+        foreach (var group in shell.Selection.Groups)
+            shell.Selection.MarkGroupCommand.Execute(group);
+        shell.Selection.ToggleCommand.Execute(shell.Results.Items.First(i => i.Action == RecommendedAction.Keep && i.CanMark && i.Item.DuplicateGroup is null));
+        shell.Selection.ToggleCommand.Execute(shell.Results.Items.First(i => i.Copies.Count > 0 && !i.IsSuggestedCopy));
+        var used = SyntheticSystem.Temp + @"\render_0042.tmp";
+        shell.System.InUse.Add(used);
+        await shell.Results.ReviewCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        Save("13-revisao");
+        (window.Width, window.Height) = (900, 560);
+        await UiFixture.Settle();
+        Save("14-revisao-estreita", 1);
+        (window.Width, window.Height) = (1240, 800);
+        shell.Removal.IsLowConfidenceAccepted = true;
+        shell.System.OnMove = () => Thread.Sleep(250);
+        var move = shell.Removal.ConfirmCommand.ExecuteAsync(null);
+        shell.System.InUse.Add(shell.Selection.Marked.Single(i => i.Copies.Count > 0).Path);
+        await UiFixture.Until(() => shell.Removal.Progress > 0);
+        await UiFixture.Settle();
+        Save("15-movendo");
+        shell.System.OnMove = null;
+        await move;
+        await UiFixture.Settle();
+        Save("16-resultado");
+        await GoTo(window, PageKey.History);
+        await UiFixture.Until(() => shell.History.HasLast);
+        Save("17-historico-com-operacao");
+        await GoTo(window, PageKey.Removal);
+        await shell.Removal.UndoCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        Save("18-desfeita");
         window.Close();
 
         void Save(string name, int minimum = 1000)

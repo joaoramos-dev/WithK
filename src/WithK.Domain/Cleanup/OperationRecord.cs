@@ -1,0 +1,63 @@
+using WithK.Domain.Files;
+
+namespace WithK.Domain.Cleanup;
+
+public enum EntryState
+{
+    /// <summary>Intenção gravada, resultado desconhecido. Só permanece assim depois de uma interrupção.</summary>
+    Moving,
+
+    Moved,
+    NotMoved,
+
+    /// <summary>Intenção de devolver ao local de origem.</summary>
+    Restoring,
+
+    Restored,
+
+    /// <summary>Depois de uma interrupção, o arquivo não foi achado nem na origem nem na quarentena (ex.: unidade desconectada).</summary>
+    Unconfirmed,
+}
+
+public enum OperationStatus
+{
+    Running,
+    Completed,
+    Cancelled,
+
+    /// <summary>Parou por uma falha que impedia continuar com segurança.</summary>
+    Stopped,
+
+    /// <summary>O WithK foi encerrado no meio. O estado foi conferido na abertura seguinte.</summary>
+    Interrupted,
+}
+
+/// <summary>Um arquivo de uma operação: de onde saiu, onde está e o que aconteceu.</summary>
+/// <param name="Item">Caminho do item da lista a que o arquivo pertence.</param>
+/// <param name="Quarantine">Null se a operação nem chegou a tentar mover.</param>
+/// <param name="Sha256">Calculado com o arquivo aberto, logo antes de mover.</param>
+public sealed record OperationEntry(
+    int Number,
+    string Item,
+    string Source,
+    string? Quarantine,
+    string? Sha256,
+    FileStamp Stamp,
+    EntryState State,
+    RemovalRefusal? Reason = null)
+{
+    /// <summary>Pode haver um arquivo na quarentena para devolver.</summary>
+    public bool CanRestore => Quarantine is not null && State is (EntryState.Moved or EntryState.Unconfirmed);
+}
+
+/// <summary>Registro completo de uma operação, como gravado no disco.</summary>
+public sealed record OperationRecord(string Id, DateTimeOffset StartedUtc, OperationStatus Status, IReadOnlyList<OperationEntry> Entries)
+{
+    public bool NeedsReconciliation => Status == OperationStatus.Running || Entries.Any(e => e.State is EntryState.Moving or EntryState.Restoring);
+
+    public bool CanRestore => Entries.Any(e => e.CanRestore);
+
+    /// <summary>Troca a entrada de mesmo número, ou acrescenta.</summary>
+    public static IReadOnlyList<OperationEntry> Latest(IEnumerable<OperationEntry> changes) =>
+        [.. changes.GroupBy(e => e.Number).Select(g => g.Last()).OrderBy(e => e.Number)];
+}

@@ -26,6 +26,15 @@ public class AnalysisRunnerTests
     }
 
     [Fact]
+    public async Task Quarantined_files_are_never_analyzed()
+    {
+        var system = new FakeSystem().Add(@"C:\dados\a.log", 5_000_000, content: 7).Add(@"C:\.withk\quarantine\S-1\op\000001.withk", 5_000_000, content: 7);
+        var report = await system.CreateRunner().RunAsync(new ScanRequest([@"C:\"]));
+        Assert.Equal(1, report.Summary.FileCount);
+        Assert.DoesNotContain(report.Items, i => i.Category == ItemCategory.Duplicate);
+    }
+
+    [Fact]
     public async Task Summary_matches_the_items_and_never_counts_low_as_recoverable()
     {
         var report = await FakeSystem.Typical().CreateRunner().RunAsync(Profile);

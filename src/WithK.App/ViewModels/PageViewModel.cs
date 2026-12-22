@@ -8,6 +8,9 @@ public enum PageKey
     Analysis,
     Results,
     History,
+
+    /// <summary>Não aparece no menu: só se chega a ela pela lista, pelo histórico ou depois de uma interrupção.</summary>
+    Removal,
 }
 
 /// <summary>Página navegável do shell.</summary>

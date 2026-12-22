@@ -1,4 +1,5 @@
 using WithK.Domain.Apps;
+using WithK.Domain.Cleanup;
 using WithK.Domain.Files;
 
 namespace WithK.Domain.Protection;
@@ -99,6 +100,9 @@ public sealed class ProtectionPolicy
 
         if (CloudPlaceholderPolicy.IsPlaceholder(attributes))
             return ProtectionVerdict.Protect(ProtectionRules.SyncFolder, "Arquivo de sincronização em nuvem (placeholder).");
+
+        if (QuarantineArea.Contains(path))
+            return ProtectionVerdict.Protect(ProtectionRules.Quarantine, "Arquivo guardado na quarentena do WithK.");
 
         foreach (var area in _areas)
         {

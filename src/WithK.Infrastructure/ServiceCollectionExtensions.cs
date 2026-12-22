@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WithK.Application.Abstractions;
 using WithK.Infrastructure.Apps;
+using WithK.Infrastructure.Cleanup;
 using WithK.Infrastructure.FileSystem;
 using WithK.Infrastructure.Fingerprinting;
 using WithK.Infrastructure.Logging;
@@ -28,6 +29,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDriveSpaceProvider, DriveSpaceProvider>();
         services.AddSingleton<IFileRevealer, FileRevealer>();
         services.AddSingleton<ILastAnalysisStore, LastAnalysisStore>();
+        services.AddSingleton<IFileHolder, FileHolder>();
+        services.AddSingleton<IQuarantineStore, QuarantineStore>();
+        services.AddSingleton<IOperationJournal, OperationJournal>();
         services.AddLogging(b =>
         {
             b.SetMinimumLevel(LogLevel.Information);

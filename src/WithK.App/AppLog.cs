@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WithK.Domain.Cleanup;
 
 namespace WithK.App;
 
@@ -25,4 +26,19 @@ internal static partial class AppLog
 
     [LoggerMessage(EventId = 21, Level = LogLevel.Warning, Message = "O resumo da análise não foi gravado")]
     public static partial void SummaryNotSaved(ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 30, Level = LogLevel.Information, Message = "Remoção {Id} confirmada: {Files} arquivos, {Bytes} bytes")]
+    public static partial void RemovalStarted(ILogger logger, string id, int files, long bytes);
+
+    [LoggerMessage(EventId = 31, Level = LogLevel.Information, Message = "Remoção {Id} terminou ({Status}): {Moved} de {Files} arquivos na quarentena")]
+    public static partial void RemovalFinished(ILogger logger, string id, OperationStatus status, int moved, int files);
+
+    [LoggerMessage(EventId = 32, Level = LogLevel.Information, Message = "Remoção {Id} desfeita: {Restored} de {Files} arquivos no local de origem")]
+    public static partial void RestoreFinished(ILogger logger, string id, int restored, int files);
+
+    [LoggerMessage(EventId = 33, Level = LogLevel.Warning, Message = "{Count} operações interrompidas foram conferidas")]
+    public static partial void OperationsRecovered(ILogger logger, int count);
+
+    [LoggerMessage(EventId = 34, Level = LogLevel.Error, Message = "A operação falhou")]
+    public static partial void OperationFailed(ILogger logger, Exception exception);
 }

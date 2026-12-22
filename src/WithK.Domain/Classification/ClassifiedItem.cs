@@ -1,3 +1,4 @@
+using WithK.Domain.Fingerprinting;
 using WithK.Domain.Risk;
 
 namespace WithK.Domain.Classification;
@@ -21,6 +22,9 @@ public sealed record ClassifiedItem(
 
     /// <summary>Arquivos protegidos dentro de um item composto. Eles nunca entram em <see cref="RecoverableBytes"/>.</summary>
     public long ProtectedFileCount { get; init; }
+
+    /// <summary>Identidade física, quando a análise precisou lê-la (duplicados e hardlinks).</summary>
+    public FileIdentity? Identity { get; init; }
 
     /// <summary>SHA-256 do grupo de duplicados.</summary>
     public string? DuplicateGroup { get; init; }

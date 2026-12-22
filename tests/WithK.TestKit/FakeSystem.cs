@@ -13,7 +13,7 @@ using WithK.Domain.Protection;
 namespace WithK.TestKit;
 
 /// <summary>Computador fictício completo, só em memória, para executar a análise inteira sem tocar no disco.</summary>
-public sealed class FakeSystem : IFileSystemScanner, IFileIdentityReader, IContentHasher, IVolumeInfoProvider, ISystemContextProvider, IAppRuleSource, IFileUsageProbe
+public sealed partial class FakeSystem : IFileSystemScanner, IFileIdentityReader, IContentHasher, IVolumeInfoProvider, ISystemContextProvider, IAppRuleSource, IFileUsageProbe
 {
     private readonly List<FileEntry> _files = [];
     private readonly Dictionary<string, (ulong Id, int Content, FileEntry Entry)> _byPath = new(StringComparer.OrdinalIgnoreCase);
@@ -65,7 +65,9 @@ public sealed class FakeSystem : IFileSystemScanner, IFileIdentityReader, IConte
 
     public IdentityResult Read(string path)
     {
-        var (id, _, entry) = _byPath[path];
+        if (!_byPath.TryGetValue(path, out var found))
+            return IdentityResult.Fail(SkipReason.NotFound);
+        var (id, _, entry) = found;
         return IdentityResult.Ok(new FileIdentity(1, id, 1, entry.Length, entry.LastWriteUtc));
     }
 
@@ -77,8 +79,10 @@ public sealed class FakeSystem : IFileSystemScanner, IFileIdentityReader, IConte
             HashCount++;
         return Task.FromResult(mode == HashMode.Partial
             ? new HashResult((ulong)content, null, null, null, 1, true)
-            : new HashResult(null, new ContentHash(((uint)content).ToString("x8", null).PadLeft(64, '0')), null, null, 1, true));
+            : new HashResult(null, FullHash(content), null, null, 1, true));
     }
+
+    private static ContentHash FullHash(int content) => new(((uint)content).ToString("x8", null).PadLeft(64, '0'));
 
     public VolumeInfo Describe(string path) => new(path, VolumeKind.Fixed, "NTFS", LastAccessTracking.Disabled);
 

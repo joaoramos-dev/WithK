@@ -128,7 +128,7 @@ public sealed partial class ResultItemViewModel : ObservableObject
     internal void RefreshMark() => OnPropertyChanged(nameof(IsChecked));
 
     /// <summary>Pastas de cache costumam se chamar só "Cache": sem o nome da aplicação não dá para distinguir.</summary>
-    private static string DisplayName(ClassifiedItem item)
+    internal static string DisplayName(ClassifiedItem item)
     {
         var name = System.IO.Path.GetFileName(item.Path) is { Length: > 0 } n ? n : item.Path;
         return item.Facts is { Kind: ItemKind.CacheFolder, Verdict.OwnerApp: { Length: > 0 } app } ? $"{name} ({app})" : name;

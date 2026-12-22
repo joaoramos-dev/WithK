@@ -32,15 +32,25 @@ public sealed record AnalysisSummary(
     {
         ArgumentNullException.ThrowIfNull(discovery);
         ArgumentNullException.ThrowIfNull(items);
+        return new AnalysisSummary(completedUtc, elapsed, discovery.Roots, discovery.FileCount, discovery.TotalBytes, 0, 0, 0, 0, []).For(items);
+    }
+
+    /// <summary>Mesma análise, com os totais refeitos para estes itens.</summary>
+    public AnalysisSummary For(IReadOnlyList<ClassifiedItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
         var open = items.Where(i => i.Confidence is not null).ToList();
         long Bytes(IEnumerable<ClassifiedItem> source, Confidence c) => source.Where(i => i.Confidence == c).Sum(i => i.RecoverableBytes);
-        return new AnalysisSummary(
-            completedUtc, elapsed, discovery.Roots, discovery.FileCount, discovery.TotalBytes,
-            Bytes(open, Confidence.High), Bytes(open, Confidence.Moderate), Bytes(open, Confidence.Low),
-            items.Count - open.Count,
-            [.. open.GroupBy(i => i.Category)
+        return this with
+        {
+            HighBytes = Bytes(open, Confidence.High),
+            ModerateBytes = Bytes(open, Confidence.Moderate),
+            LowBytes = Bytes(open, Confidence.Low),
+            ProtectedItems = items.Count - open.Count,
+            Categories = [.. open.GroupBy(i => i.Category)
                 .Select(g => new CategorySummary(g.Key, g.Count(), Bytes(g, Confidence.High) + Bytes(g, Confidence.Moderate), Bytes(g, Confidence.Low)))
-                .OrderByDescending(c => c.RecoverableBytes).ThenByDescending(c => c.ReviewBytes).ThenBy(c => c.Category)]);
+                .OrderByDescending(c => c.RecoverableBytes).ThenByDescending(c => c.ReviewBytes).ThenBy(c => c.Category)],
+        };
     }
 }
 
@@ -63,4 +73,26 @@ public sealed record AnalysisGaps(
     IReadOnlyList<ScanIssue> Samples);
 
 /// <summary>Resultado completo, mantido só em memória. Os itens vão do maior espaço estimado para o menor.</summary>
-public sealed record AnalysisReport(AnalysisSummary Summary, IReadOnlyList<ClassifiedItem> Items, AnalysisGaps Gaps);
+public sealed record AnalysisReport(AnalysisSummary Summary, IReadOnlyList<ClassifiedItem> Items, AnalysisGaps Gaps)
+{
+    public AnalysisScope Scope { get; init; } = AnalysisScope.None;
+
+    /// <summary>
+    /// Relatório sem os itens que saíram, inteiros ou em parte: os números deles já não valem. Um duplicado que ficou
+    /// sem par também sai, porque deixou de ser duplicado.
+    /// </summary>
+    public AnalysisReport Without(IReadOnlySet<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var left = Items.Where(i => !paths.Contains(i.Path)).ToList();
+        var alone = left.Where(i => i.DuplicateGroup is not null).GroupBy(i => i.DuplicateGroup!).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet();
+        left.RemoveAll(i => i.DuplicateGroup is { } group && alone.Contains(group));
+        // Se a cópia sugerida para ficar foi uma das que saíram, outra passa a ser: o total nunca conta todas.
+        foreach (var group in left.Where(i => i.DuplicateGroup is not null).GroupBy(i => i.DuplicateGroup!).Where(g => !g.Any(i => i.Facts.IsReferenceCopy)).ToList())
+        {
+            var oldest = group.MinBy(i => i.Facts.ActivityUtc)!;
+            left[left.IndexOf(oldest)] = oldest with { Facts = oldest.Facts with { IsReferenceCopy = true }, RecoverableBytes = 0 };
+        }
+        return this with { Items = left, Summary = Summary.For(left) };
+    }
+}

@@ -24,6 +24,9 @@
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
             <views:HistoryPage />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RemovalViewModel}">
+            <views:RemovalPage />
+        </DataTemplate>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding OpenAnalysisCommand}" />

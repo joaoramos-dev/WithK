@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 using WithK.Domain.Files;
 using WithK.Domain.Fingerprinting;
@@ -7,20 +8,25 @@ namespace WithK.Infrastructure.Windows;
 
 /// <summary>
 /// Abertura de arquivos e consultas pelo handle (Win32). Toda abertura usa FILE_FLAG_OPEN_REPARSE_POINT
-/// (não segue links), FILE_FLAG_OPEN_NO_RECALL (nunca traz dados da nuvem) e compartilhamento total
-/// (não bloqueia outros programas).
+/// (não segue links) e FILE_FLAG_OPEN_NO_RECALL (nunca traz dados da nuvem). A análise usa compartilhamento total e não
+/// bloqueia outros programas; só a remoção prende arquivos (<see cref="OpenExclusive"/>) e os renomeia.
 /// </summary>
 internal static partial class NativeFile
 {
     internal const uint FileReadAttributes = 0x0080;
     internal const uint FileWriteAttributes = 0x0100;
     internal const uint GenericRead = 0x8000_0000;
+    internal const uint AccessDelete = 0x0001_0000;
+    internal const uint ShareRead = 0x1;
+    internal const uint ShareNone = 0;
 
     internal const int ErrorFileNotFound = 2;
     internal const int ErrorPathNotFound = 3;
     internal const int ErrorAccessDenied = 5;
     internal const int ErrorSharingViolation = 32;
     internal const int ErrorLockViolation = 33;
+    internal const int ErrorFileExists = 80;
+    internal const int ErrorAlreadyExists = 183;
 
     private const uint ShareAll = 0x1 | 0x2 | 0x4; // READ | WRITE | DELETE
     private const uint OpenExisting = 3;
@@ -34,6 +40,7 @@ internal static partial class NativeFile
     {
         FileBasicInfo = 0,
         FileStandardInfo = 1,
+        FileRenameInfo = 3,
         FileAttributeTagInfo = 9,
         FileIdInfo = 18,
     }
@@ -72,6 +79,72 @@ internal static partial class NativeFile
         return null;
     }
 
+    /// <summary>
+    /// Prende um arquivo. Ao contrário de <see cref="Open"/>, só o divide no modo pedido: falha se outro programa já o
+    /// abriu de forma incompatível e impede que alguém o faça enquanto o handle existir.
+    /// </summary>
+    internal static SafeFileHandle? OpenExclusive(string path, uint access, uint share, out int error)
+    {
+        EnsurePlaceholdersVisible();
+        var handle = CreateFile(ToWin32Path(path), access, share, IntPtr.Zero, OpenExisting, FlagOpenReparsePoint | FlagOpenNoRecall | FlagSequentialScan, IntPtr.Zero);
+        if (!handle.IsInvalid)
+        {
+            error = 0;
+            return handle;
+        }
+        error = Marshal.GetLastPInvokeError();
+        handle.Dispose();
+        return null;
+    }
+
+    /// <summary>Caminho real do arquivo aberto, sem links no meio e sem o prefixo \\?\. Null se o volume não responder.</summary>
+    internal static string? FinalPath(SafeFileHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+        var buffer = new char[32_768];
+        var length = GetFinalPathNameByHandle(handle, buffer, (uint)buffer.Length, 0);
+        if (length == 0 || length >= buffer.Length)
+            return null;
+        var path = new string(buffer, 0, (int)length);
+        return path.StartsWith(@"\\?\UNC\", StringComparison.Ordinal) ? @"\\" + path[8..]
+            : path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..]
+            : path;
+    }
+
+    /// <summary>Caminho real de uma pasta existente, com os links resolvidos. Null se ela não puder ser aberta.</summary>
+    internal static string? DirectoryFinalPath(string path)
+    {
+        using var handle = CreateFile(ToWin32Path(path), FileReadAttributes, ShareAll, IntPtr.Zero, OpenExisting, FlagBackupSemantics, IntPtr.Zero);
+        return handle.IsInvalid ? null : FinalPath(handle);
+    }
+
+    internal static FileStamp? ReadStamp(SafeFileHandle handle) =>
+        GetFileInformationByHandleEx(handle, InfoClass.FileStandardInfo, out FileStandard standard, (uint)Marshal.SizeOf<FileStandard>())
+        && GetFileInformationByHandleEx(handle, InfoClass.FileBasicInfo, out FileBasic basic, (uint)Marshal.SizeOf<FileBasic>())
+            ? new FileStamp(standard.EndOfFile, Utc(basic.CreationTime), Utc(basic.LastWriteTime))
+            : null;
+
+    internal static FileAttributes? ReadAttributes(SafeFileHandle handle) =>
+        GetFileInformationByHandleEx(handle, InfoClass.FileBasicInfo, out FileBasic basic, (uint)Marshal.SizeOf<FileBasic>())
+            ? (FileAttributes)basic.FileAttributes : null;
+
+    /// <summary>
+    /// Renomeia o arquivo aberto, no mesmo volume. Nunca substitui um existente e nunca copia. Exige DELETE no handle.
+    /// Zero se deu certo; senão, o código de erro Win32.
+    /// </summary>
+    internal static int Rename(SafeFileHandle handle, string destination)
+    {
+        var name = Encoding.Unicode.GetBytes(ToWin32Path(destination));
+        // FILE_RENAME_INFO: ReplaceIfExists (falso) alinhado a um ponteiro, RootDirectory (nulo), FileNameLength e FileName.
+        var lengthOffset = 2 * IntPtr.Size;
+        var info = new byte[lengthOffset + sizeof(uint) + name.Length + sizeof(char)];
+        BitConverter.TryWriteBytes(info.AsSpan(lengthOffset), (uint)name.Length);
+        name.CopyTo(info, lengthOffset + sizeof(uint));
+        return SetFileInformationByHandle(handle, InfoClass.FileRenameInfo, info, (uint)info.Length) ? 0 : Marshal.GetLastPInvokeError();
+    }
+
+    private static DateTimeOffset Utc(long fileTime) => new(DateTime.FromFileTimeUtc(fileTime));
+
     /// <summary>Atributos atuais pelo handle; detecta itens que viraram link ou placeholder depois da varredura.</summary>
     internal static SkipReason? CheckReadable(SafeFileHandle handle)
     {
@@ -99,7 +172,7 @@ internal static partial class NativeFile
             new UInt128(id.IdHigh, id.IdLow),
             standard.NumberOfLinks,
             standard.EndOfFile,
-            new DateTimeOffset(DateTime.FromFileTimeUtc(basic.LastWriteTime)));
+            Utc(basic.LastWriteTime));
     }
 
     /// <summary>
@@ -191,6 +264,13 @@ internal static partial class NativeFile
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetFileInformationByHandleEx(SafeFileHandle handle, InfoClass infoClass, out FileBasic info, uint size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetFileInformationByHandle(SafeFileHandle handle, InfoClass infoClass, byte[] info, uint size);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetFinalPathNameByHandleW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetFinalPathNameByHandle(SafeFileHandle handle, [Out] char[] path, uint length, uint flags);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

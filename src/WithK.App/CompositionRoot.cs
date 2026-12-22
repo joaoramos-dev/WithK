@@ -4,6 +4,7 @@ using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
 using WithK.Application.Analysis;
+using WithK.Application.Cleanup;
 using WithK.Application.Pipeline.Classification;
 using WithK.Application.Pipeline.Context;
 using WithK.Application.Pipeline.Discovery;
@@ -26,11 +27,15 @@ public static class CompositionRoot
         services.AddTransient<ClassificationStage>();
 
         services.AddSingleton<AnalysisRunner>();
+        services.AddSingleton<RemovalPlanner>();
+        services.AddSingleton<RemovalExecutor>();
+        services.AddSingleton<OperationRecovery>();
 
         services.AddSingleton<AnalysisSession>();
         services.AddSingleton<IFolderPicker, FolderPicker>();
         services.AddSingleton(new AnalysisDefaults(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         services.AddSingleton<SelectionViewModel>();
+        services.AddSingleton<RemovalViewModel>();
         services.AddSingleton<ResultsViewModel>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AnalysisViewModel>();
