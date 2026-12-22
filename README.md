@@ -2,7 +2,7 @@
 
 Aplicação desktop para Windows que analisa o armazenamento, identifica desperdício real de espaço e recomenda remoções explicáveis, com segurança acima do espaço recuperado.
 
-**Estado atual: Fase 07 (interface e dashboard).** A interface mostra o uso das unidades, executa a análise e lista os itens com o motivo de cada classificação. Por trás dela estão a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados. O app só lê: ainda não recomenda nem remove arquivos. Planejamento e decisões em [`docs/`](docs/):
+**Estado atual: Fase 08 (recomendações e seleção).** A interface mostra o uso das unidades, executa a análise e lista os itens com a recomendação e o motivo de cada um. Você pode marcar itens, um a um ou por grupos seguros, e ver quanto espaço seria liberado. Por trás dela estão a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados. O app só lê: ainda não remove arquivos. Planejamento e decisões em [`docs/`](docs/):
 
 - [Fase 01: arquitetura, stack e planejamento](docs/fase-01-arquitetura.md) (aprovada)
 - [Fase 02: estrutura do projeto e infraestrutura](docs/fase-02-plano.md)
@@ -11,6 +11,7 @@ Aplicação desktop para Windows que analisa o armazenamento, identifica desperd
 - [Fase 05: aplicações e proteção](docs/fase-05-plano.md)
 - [Fase 06: classificação e risco](docs/fase-06-plano.md)
 - [Fase 07: interface e dashboard](docs/fase-07-plano.md)
+- [Fase 08: recomendações e seleção](docs/fase-08-plano.md)
 
 ## Stack
 

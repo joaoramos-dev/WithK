@@ -16,6 +16,9 @@ public sealed class AnalysisSession
     /// <summary>Itens do relatório, prontos para exibir. Vazio quando só há o resumo.</summary>
     public IReadOnlyList<ResultItemViewModel> Items { get; private set; } = [];
 
+    /// <summary>Grupos que podem ser marcados em conjunto.</summary>
+    public IReadOnlyList<SafeGroupViewModel> Groups { get; private set; } = [];
+
     public event EventHandler? Changed;
 
     public void Restore(AnalysisSummary summary)
@@ -26,11 +29,13 @@ public sealed class AnalysisSession
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public void Publish(AnalysisReport report, IReadOnlyList<ResultItemViewModel> items)
+    /// <summary>Itens e grupos chegam prontos: montá-los aqui travaria a interface com dezenas de milhares de itens.</summary>
+    public void Publish(AnalysisReport report, IReadOnlyList<ResultItemViewModel> items, IReadOnlyList<SafeGroupViewModel> groups)
     {
         ArgumentNullException.ThrowIfNull(report);
         Report = report;
         Items = items;
+        Groups = groups;
         Summary = report.Summary;
         Changed?.Invoke(this, EventArgs.Empty);
     }

@@ -16,7 +16,8 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     public TestShell(FakeSystem? system = null)
     {
         System = system ?? FakeSystem.Typical();
-        Results = new ResultsViewModel(Session, this);
+        Selection = new SelectionViewModel(Session);
+        Results = new ResultsViewModel(Session, Selection, this);
         Dashboard = new DashboardViewModel(Session, Results, this, System.Clock);
         Analysis = new AnalysisViewModel(System.CreateRunner(), Session, this, this, new AnalysisDefaults(SyntheticSystem.Profile), NullLogger<AnalysisViewModel>.Instance);
     }
@@ -24,6 +25,8 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     public FakeSystem System { get; }
 
     public AnalysisSession Session { get; } = new();
+
+    public SelectionViewModel Selection { get; }
 
     public ResultsViewModel Results { get; }
 
@@ -41,7 +44,11 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
 
     public List<string> Revealed { get; } = [];
 
-    public void Publish(AnalysisReport report) => Session.Publish(report, ResultItemViewModel.CreateAll(report.Items));
+    public void Publish(AnalysisReport report)
+    {
+        var items = ResultItemViewModel.CreateAll(report.Items);
+        Session.Publish(report, items, SafeGroupViewModel.CreateAll(items));
+    }
 
     /// <summary>Janela real, fora da área visível e sem tomar o foco de quem está usando o computador.</summary>
     public ShellWindow Open(double width = 1240, double height = 800)

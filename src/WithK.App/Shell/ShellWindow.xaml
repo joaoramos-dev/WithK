@@ -54,9 +54,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:PageViewModel}">
                             <RadioButton Style="{StaticResource Nav.Item}" GroupName="nav" IsChecked="{Binding IsCurrent}"
-                                         AutomationProperties.Name="{Binding Title}"
-                                         Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                         CommandParameter="{Binding}">
+                                         AutomationProperties.Name="{Binding Title}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path x:Name="PageIcon" Data="{StaticResource Icon.Overview}" Style="{StaticResource Icon}" Margin="0,0,10,0" />
                                     <TextBlock Text="{Binding Title}" />

@@ -30,6 +30,7 @@ public static class CompositionRoot
         services.AddSingleton<AnalysisSession>();
         services.AddSingleton<IFolderPicker, FolderPicker>();
         services.AddSingleton(new AnalysisDefaults(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        services.AddSingleton<SelectionViewModel>();
         services.AddSingleton<ResultsViewModel>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AnalysisViewModel>();

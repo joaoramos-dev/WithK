@@ -17,7 +17,15 @@ public sealed partial class ShellViewModel : ObservableObject
         _results = results;
         Pages = [dashboard, analysis, results, history];
         foreach (var page in Pages)
+        {
             page.NavigationRequested += (_, key) => Navigate(Pages.First(p => p.Key == key));
+            // O item do menu só muda IsCurrent. Um comando não serve: leitores de tela mudam o estado sem clicar.
+            page.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PageViewModel.IsCurrent) && page.IsCurrent && page != Current)
+                    Navigate(page);
+            };
+        }
         _current = dashboard;
         dashboard.IsCurrent = true;
         dashboard.OnActivated();

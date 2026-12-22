@@ -1,33 +1,27 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using WithK.App.Design;
 using WithK.Domain.Classification;
 using WithK.Domain.Protection;
+using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 
 namespace WithK.App.ViewModels;
 
-/// <summary>Um item da lista. Só apresenta o que a análise decidiu.</summary>
-public sealed class ResultItemViewModel
+/// <summary>Um item da lista. Só apresenta o que a análise decidiu e se o usuário o marcou.</summary>
+public sealed partial class ResultItemViewModel : ObservableObject
 {
-    /// <summary>Evidência que melhor explica cada categoria.</summary>
-    private static readonly Dictionary<ItemCategory, string[]> MainEvidence = new()
-    {
-        [ItemCategory.Temporary] = [EvidenceCodes.Idle, EvidenceCodes.Old],
-        [ItemCategory.Cache] = [EvidenceCodes.AppRecognized],
-        [ItemCategory.Orphan] = [EvidenceCodes.AppNotFound],
-        [ItemCategory.Residue] = [EvidenceCodes.Kind],
-        [ItemCategory.Duplicate] = [EvidenceCodes.SameContent],
-        [ItemCategory.Old] = [EvidenceCodes.Old],
-        [ItemCategory.Large] = [EvidenceCodes.Large],
-        [ItemCategory.AbandonedFolder] = [EvidenceCodes.Old],
-    };
+    private readonly Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>> _copies;
 
-    private readonly Func<ResultItemViewModel, IReadOnlyList<string>> _copies;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(IsChecked))]
+    private bool _isMarked;
 
-    public ResultItemViewModel(ClassifiedItem item, Func<ResultItemViewModel, IReadOnlyList<string>>? copies = null)
+    public ResultItemViewModel(ClassifiedItem item, Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>>? copies = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         Item = item;
         Confidence = item.Confidence;
+        Action = RecommendationEngine.ActionFor(item);
         _copies = copies ?? (_ => []);
     }
 
@@ -36,6 +30,9 @@ public sealed class ResultItemViewModel
     /// <summary>Guardada porque filtros e ordenação a consultam em todos os itens. Null quando bloqueado.</summary>
     public Confidence? Confidence { get; }
 
+    /// <summary>Guardada pelo mesmo motivo que <see cref="Confidence"/>.</summary>
+    public RecommendedAction Action { get; }
+
     // Calculados só quando aparecem: a lista pode ter dezenas de milhares de itens.
     public string Name => field ??= DisplayName(Item);
 
@@ -43,7 +40,34 @@ public sealed class ResultItemViewModel
 
     public string Path => Item.Path;
 
-    public string Reason => field ??= MainReason(Item);
+    public string Reason => field ??= RecommendationEngine.MainReason(Item);
+
+    public Recommendation Recommendation => field ??= RecommendationEngine.For(Item);
+
+    public string RecommendationText => Formatting.Name(Action);
+
+    /// <summary>Tem caixa para marcar. Itens protegidos e em uso mostram um cadeado no lugar dela.</summary>
+    public bool CanMark => Item.IsSelectable;
+
+    /// <summary>
+    /// Estado da caixa. Mudá-lo é um pedido, que a seleção pode recusar. Não é um comando de clique porque leitores
+    /// de tela mudam o estado sem clicar.
+    /// </summary>
+    public bool IsChecked
+    {
+        get => IsMarked;
+        set
+        {
+            if (value != IsMarked)
+                MarkRequested?.Invoke(this);
+        }
+    }
+
+    internal Action<ResultItemViewModel>? MarkRequested { get; set; }
+
+    public string MarkName => "Marcar " + Name;
+
+    public bool IsSuggestedCopy => Item.Facts.IsReferenceCopy;
 
     public bool IsFolder => Item.Facts.Kind != ItemKind.File;
 
@@ -61,13 +85,13 @@ public sealed class ResultItemViewModel
 
     public string ConfidenceLabel => IsBlocked ? "Situação" : "Confiança";
 
-    public string AccessibleName => $"{Name}, {SizeText}, {CategoryText}, {(IsBlocked ? "" : "confiança ")}{ConfidenceText}";
+    public string AccessibleName => $"{Name}, {SizeText}, {CategoryText}, {(IsBlocked ? "" : "confiança ")}{ConfidenceText}, {RecommendationText}{(IsMarked ? ", marcado" : "")}";
 
     public string RecoverableText => Item switch
     {
         { Confidence: null } => "Nenhum: não pode ser removido.",
         { Facts.Kind: ItemKind.Folder } => "Item informativo: o conteúdo não entra nos totais.",
-        { Facts.IsReferenceCopy: true } => "Nenhum: é a cópia tomada como referência do grupo.",
+        { Facts.IsReferenceCopy: true } => "Não entra no total: é a cópia sugerida para ficar.",
         { RecoverableBytes: 0, OtherPaths.Count: > 0 } => "Nenhum: há outros caminhos para os mesmos dados fora desta análise.",
         _ => Formatting.Size(Item.RecoverableBytes),
     };
@@ -95,9 +119,13 @@ public sealed class ResultItemViewModel
     public IReadOnlyList<RiskFactor> Risks =>
         [.. Item.Risks.Where(r => r.Code != RiskCodes.Protected && !(Item.Facts.Verdict.IsProtected && r.Code == RiskCodes.UsageUnverified))];
 
-    public IReadOnlyList<string> Copies => _copies(this);
+    /// <summary>Todas as cópias do grupo, inclusive esta, para escolher qual fica. Vazia se não for um duplicado.</summary>
+    public IReadOnlyList<ResultItemViewModel> Copies => _copies(this);
 
     public IReadOnlyList<string> OtherPaths => Item.OtherPaths;
+
+    /// <summary>Faz a caixa voltar ao estado real depois de uma recusa.</summary>
+    internal void RefreshMark() => OnPropertyChanged(nameof(IsChecked));
 
     /// <summary>Pastas de cache costumam se chamar só "Cache": sem o nome da aplicação não dá para distinguir.</summary>
     private static string DisplayName(ClassifiedItem item)
@@ -106,25 +134,15 @@ public sealed class ResultItemViewModel
         return item.Facts is { Kind: ItemKind.CacheFolder, Verdict.OwnerApp: { Length: > 0 } app } ? $"{name} ({app})" : name;
     }
 
-    /// <summary>Itens de uma análise, do maior para o menor, ligados às outras cópias de cada duplicado. Pode rodar fora do thread da interface.</summary>
+    /// <summary>Itens de uma análise, do maior para o menor, ligados às cópias de cada duplicado. Pode rodar fora do thread da interface.</summary>
     public static IReadOnlyList<ResultItemViewModel> CreateAll(IReadOnlyList<ClassifiedItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         var all = new List<ResultItemViewModel>(items.Count);
-        Func<ResultItemViewModel, IReadOnlyList<string>> copies = item => item.Item.DuplicateGroup is { } group
-            ? [.. all.Where(i => i.Item.DuplicateGroup == group && !ReferenceEquals(i, item)).Select(i => i.Path)]
+        Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>> copies = item => item.Item.DuplicateGroup is { } group
+            ? [.. all.Where(i => i.Item.DuplicateGroup == group)]
             : [];
         all.AddRange(items.OrderByDescending(i => i.Facts.SizeBytes).Select(i => new ResultItemViewModel(i, copies)));
         return all;
-    }
-
-    private static string MainReason(ClassifiedItem item)
-    {
-        if (item.Confidence is null)
-            return item.Risks.First(r => r.Level == RiskLevel.Blocked).Text;
-        var evidence = item.Classification.Evidence;
-        if (MainEvidence.TryGetValue(item.Category, out var codes) && evidence.FirstOrDefault(e => codes.Contains(e.Code)) is { } main)
-            return main.Text;
-        return "Sem evidência suficiente para classificar.";
     }
 }

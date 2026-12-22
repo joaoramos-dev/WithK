@@ -1,9 +1,13 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -11,6 +15,7 @@ using WithK.App.Design.Controls;
 using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.App.Views;
+using WithK.Domain.Recommendations;
 using WithK.TestKit;
 
 namespace WithK.App.Tests;
@@ -19,7 +24,7 @@ namespace WithK.App.Tests;
 [Collection("ui")]
 public class ShellWindowTests(UiFixture ui)
 {
-    private static readonly string[] RemovalWords = ["excluir", "remover", "limpar", "apagar"];
+    private static readonly string[] RemovalWords = ["excluir", "remover", "limpar", "apagar", "lixeira", "quarentena"];
 
     private static ShellViewModel Shell(ShellWindow window) => (ShellViewModel)window.DataContext;
 
@@ -54,6 +59,9 @@ public class ShellWindowTests(UiFixture ui)
             shell.Results.Selected = item;
             await UiFixture.Settle();
         }
+        shell.Results.OpenGroupsCommand.Execute(null);
+        shell.Selection.MarkGroupCommand.Execute(shell.Selection.Groups.First(g => g.HasItems));
+        await UiFixture.Settle();
         window.Close();
     });
 
@@ -76,20 +84,92 @@ public class ShellWindowTests(UiFixture ui)
     });
 
     [Fact]
-    public Task Results_offer_no_selection_or_removal() => ui.Run(async () =>
+    public Task Results_offer_marking_but_no_removal() => ui.Run(async () =>
     {
         var shell = new TestShell();
         await shell.Analysis.StartCommand.ExecuteAsync(null);
         shell.Results.ShowProtected = true;
+        shell.Selection.ToggleCommand.Execute(shell.Results.Items.First(i => i.CanMark));
         shell.Results.Selected = shell.Results.Items.First(i => i.IsBlocked);
         var window = shell.Open();
         await GoTo(window, PageKey.Results);
 
-        Assert.NotEmpty(UiFixture.Find<ListBoxItem>(window));
-        Assert.All(UiFixture.Find<ListBoxItem>(window), row => Assert.Empty(UiFixture.Find<ButtonBase>(row)));
-        Assert.DoesNotContain(UiFixture.Find<TextBlock>(window), t =>
-            RemovalWords.Any(w => t.Text.Contains(w, StringComparison.OrdinalIgnoreCase)));
-        Assert.Contains(UiFixture.Find<TextBlock>(window), t => t.Text == "Confiança indica a força das evidências, não garantia de segurança.");
+        var rows = UiFixture.Find<ListBoxItem>(window).ToList();
+        Assert.Contains(rows, r => ((ResultItemViewModel)r.DataContext).IsBlocked);
+        Assert.All(rows, row =>
+        {
+            var item = (ResultItemViewModel)row.DataContext;
+            var boxes = UiFixture.Find<CheckBox>(row).ToList();
+            Assert.Equal(item.CanMark ? 1 : 0, boxes.Count);
+            Assert.All(boxes, b => Assert.Equal(item.IsMarked, b.IsChecked));
+        });
+        Assert.All(UiFixture.Find<ButtonBase>(window), b => Assert.DoesNotContain(RemovalWords, w =>
+            UiFixture.Find<TextBlock>(b).Select(x => x.Text).Append(AutomationProperties.GetName(b)).Any(x => x.Contains(w, StringComparison.OrdinalIgnoreCase))));
+        Assert.Contains(UiFixture.Find<TextBlock>(window), x => x.Text == "Confiança indica a força das evidências, não garantia de segurança.");
+        Assert.Contains(UiFixture.Find<TextBlock>(window), x => x.Text.StartsWith("Esta versão ainda não remove nada", StringComparison.Ordinal));
+        window.Close();
+    });
+
+    [Fact]
+    public Task Space_marks_the_focused_row_and_a_refused_click_unchecks() => ui.Run(async () =>
+    {
+        var shell = new TestShell();
+        await shell.Analysis.StartCommand.ExecuteAsync(null);
+        shell.Results.ShowProtected = true;
+        var window = shell.Open(height: 1400);
+        await GoTo(window, PageKey.Results);
+        ListBoxItem Row(ResultItemViewModel item) => UiFixture.Find<ListBoxItem>(window).Single(r => ReferenceEquals(r.DataContext, item));
+        void Space(ResultItemViewModel item) => Row(item).RaiseEvent(
+            new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Space) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+        var free = shell.Results.Items.First(i => i.CanMark && i.Item.DuplicateGroup is null);
+        Space(free);
+        Assert.True(free.IsMarked);
+        Space(free);
+        Assert.False(free.IsMarked);
+        Space(shell.Results.Items.First(i => i.IsBlocked));
+        Assert.False(shell.Selection.HasMarks);
+        Assert.True(shell.Selection.HasMessage);
+
+        var copies = shell.Results.Items.First(i => i.Copies.Count > 0).Copies;
+        shell.Selection.ToggleCommand.Execute(copies[0]);
+        var box = UiFixture.Find<CheckBox>(Row(copies[1])).Single();
+        ((IToggleProvider)new CheckBoxAutomationPeer(box).GetPattern(PatternInterface.Toggle)).Toggle();
+        await UiFixture.Settle();
+        Assert.False(copies[1].IsMarked);
+        Assert.False(box.IsChecked);
+        // A mesma caixa continua ligada ao item.
+        shell.Selection.ToggleCommand.Execute(copies[0]);
+        shell.Selection.ToggleCommand.Execute(copies[1]);
+        Assert.True(box.IsChecked);
+        window.Close();
+    });
+
+    /// <summary>Leitores de tela mudam o estado pela automação, sem gerar um clique.</summary>
+    [Fact]
+    public Task Menu_and_filters_answer_to_screen_readers() => ui.Run(async () =>
+    {
+        static void Select(RadioButton button) =>
+            ((ISelectionItemProvider)new RadioButtonAutomationPeer(button).GetPattern(PatternInterface.SelectionItem)).Select();
+        var shell = new TestShell();
+        await shell.Analysis.StartCommand.ExecuteAsync(null);
+        var window = shell.Open();
+        await UiFixture.Settle();
+        Select(UiFixture.Find<RadioButton>(window).Single(r => r.DataContext == shell.Results));
+        await UiFixture.Settle();
+        Assert.Same(shell.Results, Shell(window).Current);
+        Assert.Single(Shell(window).Pages, p => p.IsCurrent);
+
+        var category = shell.Results.Categories[1];
+        Select(UiFixture.Find<RadioButton>(window).Single(r => r.DataContext == category));
+        Assert.All(shell.Results.Items, i => Assert.Equal(category.Value, i.Item.Category));
+        Assert.Single(shell.Results.Categories, c => c.IsSelected);
+        shell.Results.ClearFiltersCommand.Execute(null);
+        await UiFixture.Settle();
+
+        var box = UiFixture.Find<CheckBox>(window).First(c => c.DataContext is ResultItemViewModel { CanMark: true });
+        ((IToggleProvider)new CheckBoxAutomationPeer(box).GetPattern(PatternInterface.Toggle)).Toggle();
+        Assert.Equal([(ResultItemViewModel)box.DataContext], shell.Selection.Marked);
         window.Close();
     });
 
@@ -98,7 +178,8 @@ public class ShellWindowTests(UiFixture ui)
     {
         var shell = new TestShell();
         await shell.Analysis.StartCommand.ExecuteAsync(null);
-        shell.Results.Selected = shell.Results.Items[0];
+        shell.Results.Selected = shell.Results.Items.First(i => i.Copies.Count > 0);
+        shell.Selection.ToggleCommand.Execute(shell.Results.Selected);
         var window = shell.Open();
         foreach (var key in Enum.GetValues<PageKey>())
         {
@@ -139,6 +220,50 @@ public class ShellWindowTests(UiFixture ui)
         window.Close();
     });
 
+    /// <summary>Abrir um painel com a lista na tela não pode cortar colunas nem esconder a lista atrás da barra.</summary>
+    [Theory]
+    [InlineData(1240, 800)]
+    [InlineData(1100, 640)]
+    [InlineData(900, 560)]
+    public Task Side_panel_and_marks_leave_whole_rows_visible(double width, double height) => ui.Run(async () =>
+    {
+        var shell = new TestShell();
+        await shell.Analysis.StartCommand.ExecuteAsync(null);
+        var window = shell.Open(width, height);
+        await GoTo(window, PageKey.Results);
+        var page = Assert.Single(UiFixture.Find<ResultsPage>(window));
+        var list = UiFixture.Find<ListBox>(page).Single();
+        shell.Results.OpenGroupsCommand.Execute(null);
+        await UiFixture.Settle();
+        Check("grupos, nada marcado");
+        shell.Results.CloseDetailsCommand.Execute(null);
+        foreach (var item in shell.Results.Items.Where(i => i.CanMark).Take(3))
+            shell.Selection.ToggleCommand.Execute(item);
+        await UiFixture.Settle();
+        Check("lista");
+        shell.Results.OpenGroupsCommand.Execute(null);
+        await UiFixture.Settle();
+        Check("grupos");
+        shell.Results.Selected = shell.Results.Items[0];
+        await UiFixture.Settle();
+        Check("detalhes");
+        shell.Results.CloseDetailsCommand.Execute(null);
+        await UiFixture.Settle();
+        Check("lista de novo");
+        window.Close();
+
+        void Check(string when)
+        {
+            Assert.True(list.ActualHeight >= 90, $"{when}: lista com {list.ActualHeight:0} de altura");
+            var view = UiFixture.Find<ScrollContentPresenter>(list).Single();
+            Assert.All(UiFixture.Find<ListBoxItem>(list), row => Assert.True(row.ActualWidth <= view.ActualWidth + 0.5, $"{when}: linha com {row.ActualWidth:0} em {view.ActualWidth:0}"));
+            Assert.All(UiFixture.Find<ListBoxItem>(list).SelectMany(UiFixture.Find<TextBlock>), text =>
+                Assert.True(text.TranslatePoint(new Point(text.ActualWidth, 0), view).X <= view.ActualWidth + 0.5, $"{when}: texto {text.Text} cortado"));
+            Assert.All(UiFixture.Find<RadioButton>(page).Where(r => r.IsVisible), r =>
+                Assert.True(r.TranslatePoint(new Point(r.ActualWidth, 0), page).X <= list.TranslatePoint(new Point(list.ActualWidth, 0), page).X + 0.5, $"{when}: filtro {r.Content} cortado"));
+        }
+    });
+
     [Fact]
     public Task Search_shortcut_opens_the_list_and_closing_waits_for_the_analysis() => ui.Run(async () =>
     {
@@ -162,7 +287,8 @@ public class ShellWindowTests(UiFixture ui)
 
     /// <summary>
     /// Atraso até a interface atender um evento durante uma análise de 50 mil arquivos. Desconta as pausas do coletor
-    /// de memória, que aqui são dominadas pelo disco simulado em memória.
+    /// de memória, que aqui são dominadas pelo disco simulado em memória. O trabalho do thread da interface nunca passa
+    /// de 100 ms; no relógio, que também inclui a espera por processador quando a máquina está ocupada, vale para 99%.
     /// </summary>
     [Fact]
     public async Task Interface_answers_within_100_ms_during_an_analysis()
@@ -181,8 +307,13 @@ public class ShellWindowTests(UiFixture ui)
             await GoTo(window, PageKey.Analysis);
         });
 
-        var worst = 0d;
-        var samples = 0;
+        var work = 0d;
+        var waits = new List<double>();
+        var thread = await ui.Dispatcher.InvokeAsync(() =>
+        {
+            var id = GetCurrentThreadId();
+            return Process.GetCurrentProcess().Threads.Cast<ProcessThread>().Single(t => t.Id == id);
+        });
         await ui.Run(async () =>
         {
             var run = shell.Analysis.StartCommand.ExecuteAsync(null);
@@ -192,9 +323,12 @@ public class ShellWindowTests(UiFixture ui)
                 {
                     var sent = Stopwatch.GetTimestamp();
                     var paused = GC.GetTotalPauseDuration();
+                    var busy = thread.TotalProcessorTime;
                     await ui.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Input);
-                    worst = Math.Max(worst, (Stopwatch.GetElapsedTime(sent) - (GC.GetTotalPauseDuration() - paused)).TotalMilliseconds);
-                    samples++;
+                    var wait = Stopwatch.GetElapsedTime(sent);
+                    paused = GC.GetTotalPauseDuration() - paused;
+                    waits.Add((wait - paused).TotalMilliseconds);
+                    work = Math.Max(work, (thread.TotalProcessorTime - busy - paused).TotalMilliseconds);
                     await Task.Delay(5);
                 }
             });
@@ -202,9 +336,16 @@ public class ShellWindowTests(UiFixture ui)
             window.Close();
         });
 
-        Assert.True(samples > 10, $"{samples} amostras");
-        Assert.True(worst < 100, $"{worst:0} ms");
+        Assert.True(waits.Count > 100, $"{waits.Count} amostras");
+        Assert.True(work < 100, $"{work:0} ms de trabalho");
+        waits.Sort();
+        var usual = waits[(int)(waits.Count * 0.99)];
+        Assert.True(usual < 100, $"{usual:0} ms em 99% dos casos, {waits[^1]:0} ms no pior");
+        Assert.True(waits[^1] < 2000, $"{waits[^1]:0} ms parada");
     }
+
+    [DllImport("kernel32.dll")]
+    private static extern int GetCurrentThreadId();
 
     /// <summary>Desenha as telas nas escalas de 100% e 200%. Com WITHK_SCREENSHOTS definido, grava as imagens para revisão.</summary>
     [Theory]
@@ -231,10 +372,27 @@ public class ShellWindowTests(UiFixture ui)
         Save("5-visao-geral");
         await GoTo(window, PageKey.Results);
         Save("6-resultados");
+        shell.Results.OpenGroupsCommand.Execute(null);
+        await UiFixture.Settle();
+        Save("10-grupos-seguros");
+        foreach (var group in shell.Selection.Groups)
+            shell.Selection.MarkGroupCommand.Execute(group);
+        shell.Selection.ToggleCommand.Execute(shell.Results.Items.First(i => i.Action == RecommendedAction.Keep && i.CanMark && i.Item.DuplicateGroup is null));
+        shell.Results.CloseDetailsCommand.Execute(null);
+        await UiFixture.Settle();
+        Save("11-marcados");
         shell.Results.ShowProtected = true;
         shell.Results.Selected = shell.Results.Items.First(i => i.Item.DuplicateGroup is not null && i.Item.RecoverableBytes > 0);
         await UiFixture.Settle();
         Save("7-detalhes");
+        foreach (var copy in shell.Results.Selected.Copies)
+            shell.Selection.ToggleCommand.Execute(copy);
+        window.Width = 900;
+        window.Height = 640;
+        await UiFixture.Settle();
+        Save("12-ultima-copia-estreita", 1);
+        (window.Width, window.Height) = (1240, 800);
+        await UiFixture.Settle();
         shell.Results.Selected = shell.Results.Items.First(i => i.IsBlocked);
         await UiFixture.Settle();
         Save("8-protegido");
@@ -242,12 +400,12 @@ public class ShellWindowTests(UiFixture ui)
         Save("9-historico");
         window.Close();
 
-        void Save(string name)
+        void Save(string name, int minimum = 1000)
         {
             var root = (FrameworkElement)window.Content;
             var bitmap = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
             bitmap.Render(root);
-            Assert.True(bitmap.PixelWidth > 1000 * scale);
+            Assert.True(bitmap.PixelWidth >= minimum * scale);
             if (Environment.GetEnvironmentVariable("WITHK_SCREENSHOTS") is not { Length: > 0 } folder)
                 return;
             var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };

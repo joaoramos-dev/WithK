@@ -4,6 +4,7 @@ using WithK.App.Design;
 using WithK.App.Services;
 using WithK.Application.Abstractions;
 using WithK.Domain.Classification;
+using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 
 namespace WithK.App.ViewModels;
@@ -15,8 +16,11 @@ public enum ResultSort
     Confidence,
 }
 
-/// <summary>Opção de filtro. <see cref="Value"/> nulo significa todos.</summary>
-public sealed partial class FilterOption<T>(T? value, string text, bool isSelected = false) : ObservableObject
+/// <summary>
+/// Opção de filtro. <see cref="Value"/> nulo significa todos. Age quando passa a ser a escolhida, e não por um
+/// comando de clique: leitores de tela mudam o estado sem clicar.
+/// </summary>
+public sealed partial class FilterOption<T>(T? value, string text, Action<FilterOption<T>> chosen, bool isSelected = false) : ObservableObject
     where T : struct
 {
     [ObservableProperty]
@@ -25,22 +29,37 @@ public sealed partial class FilterOption<T>(T? value, string text, bool isSelect
     public T? Value { get; } = value;
 
     public string Text { get; } = text;
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        if (value)
+            chosen(this);
+    }
 }
 
-/// <summary>Lista somente leitura dos itens da última análise. Recomendação e seleção chegam na Fase 08.</summary>
+/// <summary>Lista dos itens da última análise, com a recomendação de cada um e o que o usuário marcou.</summary>
 public sealed partial class ResultsViewModel : PageViewModel
 {
     private readonly AnalysisSession _session;
     private readonly IFileRevealer _revealer;
     private IReadOnlyList<ResultItemViewModel> _all = [];
     private ItemCategory? _category;
-    private Confidence? _confidence;
+    private RecommendedAction? _action;
 
     [ObservableProperty]
     private string _search = "";
 
     [ObservableProperty]
     private bool _showProtected;
+
+    /// <summary>Mostra só os itens marcados, sem outros filtros.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OnlyMarkedText))]
+    private bool _onlyMarked;
+
+    /// <summary>O painel lateral mostra os grupos seguros no lugar dos detalhes.</summary>
+    [ObservableProperty]
+    private bool _showGroups;
 
     [ObservableProperty]
     private IReadOnlyList<ResultItemViewModel> _items = [];
@@ -62,28 +81,33 @@ public sealed partial class ResultsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     private string _message = "";
 
-    public ResultsViewModel(AnalysisSession session, IFileRevealer revealer)
+    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, IFileRevealer revealer)
         : base(PageKey.Results, "Resultados")
     {
         ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(selection);
         _session = session;
         _revealer = revealer;
+        Actions =
+        [
+            new(null, "Toda recomendação", ApplyAction, isSelected: true),
+            .. new[] { RecommendedAction.CanGo, RecommendedAction.Review, RecommendedAction.Keep, RecommendedAction.Informational }
+                .Select(a => new FilterOption<RecommendedAction>(a, Formatting.Name(a), ApplyAction)),
+        ];
+        Selection = selection;
+        selection.Changed += (_, _) => OnSelectionChanged();
         session.Changed += (_, _) => Load();
         Load();
     }
+
+    public SelectionViewModel Selection { get; }
 
     public event EventHandler? SearchFocusRequested;
 
     /// <summary>Verdadeiro até a página atender o pedido: ela pode ainda não existir.</summary>
     public bool WantsSearchFocus { get; set; }
 
-    public IReadOnlyList<FilterOption<Confidence>> Confidences { get; } =
-    [
-        new(null, "Toda confiança", isSelected: true),
-        new(Confidence.High, "Alta"),
-        new(Confidence.Moderate, "Moderada"),
-        new(Confidence.Low, "Baixa"),
-    ];
+    public IReadOnlyList<FilterOption<RecommendedAction>> Actions { get; }
 
     public bool HasReport => _session.Report is not null;
 
@@ -115,6 +139,13 @@ public sealed partial class ResultsViewModel : PageViewModel
 
     public string ProtectedText => $"Mostrar protegidos e em uso ({Formatting.Count(_all.Count(i => i.IsBlocked))})";
 
+    public string OnlyMarkedText => OnlyMarked ? "Ver todos" : "Ver marcados";
+
+    /// <summary>Marcados que a lista atual não mostra: ninguém deve esquecer um deles por causa de um filtro.</summary>
+    public string HiddenMarksText => Selection.Marked.Count(i => !Matches(i)) is > 0 and var n
+        ? Formatting.Count(n, "marcado está oculto pelos filtros", "marcados estão ocultos pelos filtros") + "."
+        : "";
+
     public void RequestSearchFocus()
     {
         WantsSearchFocus = true;
@@ -126,7 +157,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     {
         ClearFilters();
         if (Categories.FirstOrDefault(c => c.Value == category) is { } option)
-            SelectCategory(option);
+            option.IsSelected = true;
     }
 
     /// <summary>Abre a lista completa com os detalhes de um item.</summary>
@@ -136,21 +167,21 @@ public sealed partial class ResultsViewModel : PageViewModel
         Selected = Items.Contains(item) ? item : null;
     }
 
-    [RelayCommand]
-    private void SelectCategory(FilterOption<ItemCategory> option)
+    private void ApplyCategory(FilterOption<ItemCategory> option)
     {
         foreach (var c in Categories)
             c.IsSelected = ReferenceEquals(c, option);
+        OnlyMarked = false;
         _category = option.Value;
         Refresh();
     }
 
-    [RelayCommand]
-    private void SelectConfidence(FilterOption<Confidence> option)
+    private void ApplyAction(FilterOption<RecommendedAction> option)
     {
-        foreach (var c in Confidences)
+        foreach (var c in Actions)
             c.IsSelected = ReferenceEquals(c, option);
-        _confidence = option.Value;
+        OnlyMarked = false;
+        _action = option.Value;
         Refresh();
     }
 
@@ -164,14 +195,30 @@ public sealed partial class ResultsViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void CloseDetails() => Selected = null;
+    private void CloseDetails()
+    {
+        Selected = null;
+        ShowGroups = false;
+    }
+
+    [RelayCommand]
+    private void OpenGroups() => ShowGroups = !ShowGroups;
+
+    [RelayCommand]
+    private void ToggleOnlyMarked()
+    {
+        var show = !OnlyMarked;
+        ClearFilters();
+        OnlyMarked = show;
+    }
 
     [RelayCommand]
     private void ClearFilters()
     {
+        OnlyMarked = false;
         Search = "";
-        SelectConfidence(Confidences[0]);
-        SelectCategory(Categories[0]);
+        Actions[0].IsSelected = true;
+        Categories[0].IsSelected = true;
     }
 
     [RelayCommand]
@@ -181,20 +228,46 @@ public sealed partial class ResultsViewModel : PageViewModel
     private async Task RevealAsync(ResultItemViewModel item) =>
         Message = await _revealer.RevealAsync(item.Path) ? "" : "Não foi possível mostrar o item. Ele pode ter sido movido ou removido.";
 
-    partial void OnSearchChanged(string value) => Refresh();
+    partial void OnSearchChanged(string value)
+    {
+        OnlyMarked = false; // buscar é voltar à lista completa
+        Refresh();
+    }
 
     partial void OnShowProtectedChanged(bool value) => Refresh();
 
-    partial void OnSelectedChanged(ResultItemViewModel? value) => Message = "";
+    partial void OnOnlyMarkedChanged(bool value) => Refresh();
+
+    partial void OnSelectedChanged(ResultItemViewModel? value)
+    {
+        Message = "";
+        if (value is not null)
+            ShowGroups = false;
+    }
+
+    partial void OnShowGroupsChanged(bool value)
+    {
+        if (value)
+            Selected = null;
+    }
+
+    // Desmarcar não tira a linha da lista de marcados na hora: um clique errado pode ser desfeito ali mesmo.
+    private void OnSelectionChanged()
+    {
+        if (!Selection.HasMarks)
+            OnlyMarked = false;
+        OnPropertyChanged(nameof(HiddenMarksText));
+    }
 
     private void Load()
     {
         _all = _session.Items;
         _category = null;
+        ShowGroups = false;
         Categories =
         [
-            new(null, "Tudo", isSelected: true),
-            .. _all.GroupBy(i => i.Item.Category).OrderBy(g => g.Key).Select(g => new FilterOption<ItemCategory>(g.Key, Formatting.Name(g.Key))),
+            new(null, "Tudo", ApplyCategory, isSelected: true),
+            .. _all.GroupBy(i => i.Item.Category).OrderBy(g => g.Key).Select(g => new FilterOption<ItemCategory>(g.Key, Formatting.Name(g.Key), ApplyCategory)),
         ];
         Selected = null;
         Refresh();
@@ -204,14 +277,16 @@ public sealed partial class ResultsViewModel : PageViewModel
         OnPropertyChanged(nameof(ProtectedText));
     }
 
+    private bool Matches(ResultItemViewModel i) => OnlyMarked
+        ? i.IsMarked
+        : (ShowProtected || !i.IsBlocked)
+            && (_category is null || i.Item.Category == _category)
+            && (_action is null || i.Action == _action)
+            && i.Path.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase);
+
     private void Refresh()
     {
-        var text = Search.Trim();
-        var filtered = _all.Where(i =>
-            (ShowProtected || !i.IsBlocked)
-            && (_category is null || i.Item.Category == _category)
-            && (_confidence is null || i.Confidence == _confidence)
-            && (text.Length == 0 || i.Path.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        var filtered = _all.Where(Matches);
         // A origem já vem do maior para o menor, e OrderBy mantém essa ordem entre iguais.
         var ordered = (Sort, Descending) switch
         {
@@ -229,5 +304,6 @@ public sealed partial class ResultsViewModel : PageViewModel
         OnPropertyChanged(nameof(CountText));
         OnPropertyChanged(nameof(TotalText));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(HiddenMarksText));
     }
 }

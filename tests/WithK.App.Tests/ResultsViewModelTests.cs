@@ -4,6 +4,7 @@ using WithK.App.ViewModels;
 using WithK.Application.Analysis;
 using WithK.Domain.Classification;
 using WithK.Domain.Protection;
+using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 using WithK.TestKit;
 
@@ -62,8 +63,10 @@ public class ResultsViewModelTests
         results.ClearFiltersCommand.Execute(null);
         Assert.Equal(all, results.Items.Count);
 
-        results.SelectConfidenceCommand.Execute(results.Confidences.Single(c => c.Value == Confidence.Low));
-        Assert.All(results.Items, i => Assert.Equal(Confidence.Low, i.Item.Confidence));
+        results.Actions.Single(c => c.Value == RecommendedAction.Keep).IsSelected = true;
+        Assert.Single(results.Actions, c => c.IsSelected);
+        Assert.NotEmpty(results.Items);
+        Assert.All(results.Items, i => Assert.Equal("Melhor manter", i.RecommendationText));
         Assert.StartsWith("0\u00A0B potencialmente recuperáveis, mais ", results.TotalText, StringComparison.Ordinal);
     }
 
@@ -95,14 +98,15 @@ public class ResultsViewModelTests
     }
 
     [Fact]
-    public async Task Duplicates_list_their_other_copies()
+    public async Task Duplicates_list_every_copy()
     {
         var results = (await Analyzed()).Results;
         results.ShowProtected = true;
         var copies = results.Items.Where(i => i.Item.DuplicateGroup is not null).ToList();
         Assert.Equal(2, copies.Count);
-        Assert.Equal([copies[1].Path], copies[0].Copies);
-        Assert.Equal([copies[0].Path], copies[1].Copies);
+        Assert.Equal(copies, copies[0].Copies);
+        Assert.Equal(copies, copies[1].Copies);
+        Assert.Single(copies, c => c.IsSuggestedCopy);
     }
 
     [Fact]
@@ -130,7 +134,7 @@ public class ResultsViewModelTests
         shell.Session.Restore(summary);
         Assert.False(shell.Results.HasReport);
         Assert.Equal("A lista não fica gravada", shell.Results.EmptyTitle);
-        Assert.False(shell.Dashboard.HasTopItems);
+        Assert.False(shell.Dashboard.HasPriorities);
         Assert.True(shell.Dashboard.HasSummary);
     }
 
@@ -139,8 +143,10 @@ public class ResultsViewModelTests
     {
         var shell = await Analyzed();
         var dashboard = shell.Dashboard;
-        Assert.All(dashboard.TopItems, i => Assert.True(i.ConfidenceLevel >= 2));
-        Assert.True(dashboard.HasTopItems);
+        Assert.All(dashboard.Priorities, i => Assert.True(i.Action >= RecommendedAction.Review));
+        Assert.Equal(dashboard.Priorities.OrderByDescending(i => i.Action).ThenByDescending(i => i.Item.RecoverableBytes), dashboard.Priorities);
+        Assert.Equal("Pode sair", dashboard.Priorities[0].RecommendationText);
+        Assert.True(dashboard.HasPriorities);
         Assert.Equal(shell.Session.Summary!.RecoverableBytes, dashboard.Categories.Sum(c => (long)c.Recoverable));
 
         PageKey? target = null;
@@ -149,8 +155,8 @@ public class ResultsViewModelTests
         Assert.Equal(PageKey.Results, target);
         Assert.All(shell.Results.Items, i => Assert.Equal(dashboard.Categories[0].Category, i.Item.Category));
 
-        dashboard.OpenItemCommand.Execute(dashboard.TopItems[^1]);
-        Assert.Same(dashboard.TopItems[^1].Item, shell.Results.Selected!.Item);
+        dashboard.OpenItemCommand.Execute(dashboard.Priorities[^1]);
+        Assert.Same(dashboard.Priorities[^1].Item, shell.Results.Selected!.Item);
 
         await dashboard.LoadDrivesAsync();
         Assert.Equal(["Sistema (C:)", "E:"], dashboard.DriveList.Select(d => d.Name));
@@ -197,7 +203,7 @@ internal static class SampleReport
                 Usage = FileUsage.Free,
             },
             ClassificationThresholds.Default,
-            now)).ToList();
+            now)).Select(i => i.Confidence is null ? i : i with { OwnBytes = i.Facts.SizeBytes, RecoverableBytes = i.Facts.SizeBytes }).ToList();
         var summary = new AnalysisSummary(now, TimeSpan.FromSeconds(9), [@"C:\"], count, items.Sum(i => i.Facts.SizeBytes), 0, 0, 0, 0, []);
         return new AnalysisReport(summary, items, new AnalysisGaps(0, 0, 0, 0, 0, 0, [], []));
     }

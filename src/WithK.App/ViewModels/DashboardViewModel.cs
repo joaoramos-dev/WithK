@@ -5,7 +5,7 @@ using WithK.App.Services;
 using WithK.Application.Abstractions;
 using WithK.Application.Analysis;
 using WithK.Domain.Classification;
-using WithK.Domain.Risk;
+using WithK.Domain.Recommendations;
 
 namespace WithK.App.ViewModels;
 
@@ -16,10 +16,10 @@ public sealed record CategoryViewModel(ItemCategory Category, string Name, doubl
     public string AccessibleName => $"{Name}: {RecoverableText}{(ReviewText.Length > 0 ? ", " + ReviewText : "")}. Ver itens.";
 }
 
-/// <summary>Visão geral: unidades, espaço potencialmente recuperável e maiores itens da última análise.</summary>
+/// <summary>Visão geral: unidades, espaço potencialmente recuperável e recomendações prioritárias da última análise.</summary>
 public sealed partial class DashboardViewModel : PageViewModel
 {
-    private const int TopCount = 6;
+    private const int PriorityCount = 6;
     private readonly AnalysisSession _session;
     private readonly ResultsViewModel _results;
     private readonly IDriveSpaceProvider _drives;
@@ -44,11 +44,11 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     public IReadOnlyList<CategoryViewModel> Categories { get; private set; } = [];
 
-    public IReadOnlyList<ResultItemViewModel> TopItems { get; private set; } = [];
+    public IReadOnlyList<ResultItemViewModel> Priorities { get; private set; } = [];
 
     public bool HasSummary => Summary is not null;
 
-    public bool HasTopItems => TopItems.Count > 0;
+    public bool HasPriorities => Priorities.Count > 0;
 
     public bool HasCategories => Categories.Count > 0;
 
@@ -70,9 +70,9 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     public string RootsText => Summary is { } s ? string.Join("; ", s.Roots) : "";
 
-    public string TopItemsMessage => _session.Report is null
+    public string PrioritiesMessage => _session.Report is null
         ? "A lista de itens não fica gravada. Faça uma nova análise para vê-los."
-        : "Nenhum item com confiança alta ou moderada.";
+        : "Nenhuma recomendação: nada teve evidência suficiente.";
 
     public override void OnActivated()
     {
@@ -109,6 +109,8 @@ public sealed partial class DashboardViewModel : PageViewModel
         NavigateTo(PageKey.Results);
     }
 
+    private IEnumerable<ResultItemViewModel> With(RecommendedAction action) => _session.Items.Where(i => i.Action == action);
+
     private void Load()
     {
         var used = (Summary?.Categories ?? []).Where(c => c.RecoverableBytes + c.ReviewBytes > 0).ToList();
@@ -117,9 +119,8 @@ public sealed partial class DashboardViewModel : PageViewModel
             c.Category, Formatting.Name(c.Category), c.RecoverableBytes, c.ReviewBytes, maximum,
             Formatting.Size(c.RecoverableBytes),
             c.ReviewBytes > 0 ? $"+ {Formatting.Size(c.ReviewBytes)} em baixa" : ""))];
-        TopItems = [.. _session.Items
-            .Where(i => i.Confidence is Confidence.High or Confidence.Moderate && i.Item.RecoverableBytes > 0)
-            .Take(TopCount)];
+        // Os itens já vêm do maior para o menor.
+        Priorities = [.. With(RecommendedAction.CanGo).Concat(With(RecommendedAction.Review)).Take(PriorityCount)];
         OnPropertyChanged(string.Empty); // tudo depende do resumo
     }
 }

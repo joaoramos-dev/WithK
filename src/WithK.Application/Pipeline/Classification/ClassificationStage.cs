@@ -3,6 +3,7 @@ using WithK.Application.Abstractions;
 using WithK.Application.Pipeline.Context;
 using WithK.Application.Pipeline.Discovery;
 using WithK.Application.Pipeline.Fingerprinting;
+using WithK.Domain.Apps;
 using WithK.Domain.Classification;
 using WithK.Domain.Files;
 using WithK.Domain.Fingerprinting;
@@ -13,7 +14,7 @@ namespace WithK.Application.Pipeline.Classification;
 
 /// <summary>
 /// Etapas 4 e 5 do pipeline (risco e classificação): transforma os resultados anteriores em itens com categoria,
-/// risco e confiança. Somente leitura: não recomenda, não seleciona e não remove nada.
+/// risco e confiança. Somente leitura: não seleciona e não remove nada.
 /// </summary>
 public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageProbe usage, IClock clock)
 {
@@ -99,6 +100,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 ActivityUtc = m.NewestActivityUtc,
                 IsTemporaryArea = temporary,
                 OwnerRunning = OwnerRunning(m.Verdict),
+                OwnerProcessesKnown = RuleOf(m.Verdict)?.Match.Processes.Count > 0,
                 FileKind = m.IsFolder ? FileKind.Other : FileKinds.Of(Path.GetFileName(m.Path)),
             };
             Add(facts, m.EligibleBytes, i => i with { FileCount = m.EligibleFiles, ProtectedFileCount = m.ProtectedFiles });
@@ -107,14 +109,27 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
         private void AddDuplicates(DuplicateGroup group)
         {
             ct.ThrowIfCancellationRequested();
-            var copies = group.Copies
-                .Select(c => (Copy: c, Facts: c.Paths.Select(p => FactsOf(p) with { IsDuplicate = true }).ToList()))
+            // Uma cópia em cache ou em pasta temporária pode sumir a qualquer momento: não garante o conteúdo das outras
+            // e não entra no grupo. As de uma pasta de cache já estão no item da pasta; outras seguem como arquivo comum.
+            var outside = group.Copies
+                .Where(c => !c.Paths.Any(IsInArea))
+                .Select(c => (Copy: c, Facts: c.Paths.Select(FactsOf).ToList()))
                 .ToList();
+            var copies = outside
+                .Where(c => !c.Facts.Any(f => f.IsFromCatalog))
+                .Select(c => (c.Copy, Facts: c.Facts.Select(f => f with { IsDuplicate = true }).ToList()))
+                .ToList();
+            if (copies.Count < 2)
+                copies.Clear();
+            foreach (var (copy, facts) in outside.Where(o => !copies.Any(c => ReferenceEquals(c.Copy, o.Copy))))
+                AddPhysical(copy.Identity, facts, copy.Paths[0].Length, null);
+            if (copies.Count == 0)
+                return;
 
-            // Referência: uma cópia que ficará de qualquer forma (protegida, em cache ou com links fora da análise);
-            // senão, uma sem sinal de cópia; no empate, a mais antiga. É provisória: a escolha final é do usuário.
+            // Referência: uma cópia que ficará de qualquer forma (protegida ou com links fora da análise); senão,
+            // uma sem sinal de cópia; no empate, a mais antiga. É só uma sugestão: a escolha final é do usuário.
             var reference = copies
-                .OrderBy(c => c.Facts.Any(f => f.Verdict.IsProtected) || c.Copy.Paths.Any(IsInArea) || !AllLinksKnown(c.Copy) ? 0
+                .OrderBy(c => c.Facts.Any(f => f.Verdict.IsProtected) || !AllLinksKnown(c.Copy) ? 0
                     : c.Facts.Any(f => f.InDownloads || ClassificationEngine.HasCopyName(f.Path)) ? 2 : 1)
                 .ThenBy(c => c.Copy.Paths.Min(p => p.ActivityUtc))
                 .ThenBy(c => c.Facts[0].Path, StringComparer.OrdinalIgnoreCase)
@@ -122,11 +137,8 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
 
             foreach (var (copy, facts) in copies)
             {
-                if (copy.Paths.Any(IsInArea))
-                    continue; // já somada no cache
                 var isReference = ReferenceEquals(copy, reference);
-                AddPhysical(copy.Identity, [.. facts.Select(f => f with { IsReferenceCopy = isReference })],
-                    isReference ? 0 : copy.Paths[0].Length, group.Hash.ToString());
+                AddPhysical(copy.Identity, [.. facts.Select(f => f with { IsReferenceCopy = isReference })], copy.Paths[0].Length, group.Hash.ToString());
             }
         }
 
@@ -197,7 +209,8 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                         .DistinctBy(r => r.Code)],
                 };
             }
-            _items.Add(item with { RecoverableBytes = item.Confidence is null ? 0 : bytes });
+            var own = item.Confidence is null ? 0 : bytes;
+            _items.Add(item with { OwnBytes = own, RecoverableBytes = facts.IsReferenceCopy ? 0 : own });
         }
 
         private ItemFacts FactsOf(FileEntry e)
@@ -217,6 +230,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 FileKind = FileKinds.Of(e.Name),
                 IsTemporaryArea = verdict.CatalogRuleId is { } id && context.Policy.IsTemporaryRule(id),
                 OwnerRunning = OwnerRunning(verdict),
+                OwnerProcessesKnown = RuleOf(verdict)?.Match.Processes.Count > 0,
                 InProject = IsInProject(e.Directory),
                 InDownloads = IsInDownloads(path),
             };
@@ -245,14 +259,15 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 var others = item.Risks.Where(r => r.Code is not RiskCodes.UsageUnverified);
                 var risks = others.Concat(RiskEngine.Factors(facts, item.Category, options.Thresholds, now)).DistinctBy(r => r.Code);
                 item = item with { Facts = facts, Risks = [.. risks] };
-                _items[n] = item with { RecoverableBytes = item.Confidence is null ? 0 : item.RecoverableBytes };
+                _items[n] = item.Confidence is null ? item with { RecoverableBytes = 0, OwnBytes = 0 } : item;
                 progress?.Report(new UsageProgress(++done, finalists.Count));
             }
             return (done, finalists.Count - done);
         }
 
-        private bool OwnerRunning(ProtectionVerdict verdict) =>
-            verdict.CatalogRuleId is { } id && context.Policy.FindRule(id) is { } rule && rule.IsRunning(context.System);
+        private AppRule? RuleOf(ProtectionVerdict verdict) => verdict.CatalogRuleId is { } id ? context.Policy.FindRule(id) : null;
+
+        private bool OwnerRunning(ProtectionVerdict verdict) => RuleOf(verdict)?.IsRunning(context.System) == true;
 
         private bool IsInArea(FileEntry e) => _areas.Contains(e.Directory) || Ancestors(e.Directory).Any(_areas.Contains);
 

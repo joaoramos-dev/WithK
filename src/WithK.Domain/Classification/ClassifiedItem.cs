@@ -11,6 +11,12 @@ public sealed record ClassifiedItem(
     /// <summary>Espaço estimado se o item sair. Zero se bloqueado, informativo ou se remover não libera espaço.</summary>
     public long RecoverableBytes { get; init; }
 
+    /// <summary>
+    /// Espaço que este item libera se sair sozinho. Difere de <see cref="RecoverableBytes"/> só na cópia de
+    /// referência de um grupo de duplicados, que vale zero nos totais mas ocupa espaço como as outras.
+    /// </summary>
+    public long OwnBytes { get; init; }
+
     public long FileCount { get; init; } = 1;
 
     /// <summary>Arquivos protegidos dentro de um item composto. Eles nunca entram em <see cref="RecoverableBytes"/>.</summary>
@@ -31,7 +37,7 @@ public sealed record ClassifiedItem(
     /// <summary>Null quando bloqueado.</summary>
     public Confidence? Confidence => RiskEngine.Limit(Classification.Maximum, Risk);
 
-    /// <summary>Pode ser oferecido para seleção nas próximas fases. Não significa que a remoção é recomendada.</summary>
+    /// <summary>Pode ser marcado pelo usuário. Não significa que a remoção é recomendada.</summary>
     public bool IsSelectable => Confidence is not null && Facts.Kind != ItemKind.Folder;
 
     public static ClassifiedItem Create(ItemFacts facts, ClassificationThresholds thresholds, DateTimeOffset now)

@@ -57,6 +57,9 @@ public sealed record ItemFacts
 
     public bool OwnerRunning { get; init; }
 
+    /// <summary>A regra diz quais são os processos da aplicação. Sem isso, <see cref="OwnerRunning"/> falso não prova que ela está fechada.</summary>
+    public bool OwnerProcessesKnown { get; init; }
+
     public bool InProject { get; init; }
 
     public bool InDownloads { get; init; }

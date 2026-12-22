@@ -125,6 +125,37 @@
         </Setter>
     </Style>
 
+    <!-- Caixa de marcar -->
+    <Style x:Key="Check" TargetType="CheckBox">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <!-- Área de clique maior que o desenho -->
+                    <Border Background="Transparent" Padding="6" Margin="-6">
+                        <Border x:Name="Box" Width="16" Height="16" CornerRadius="{StaticResource Radius.Small}" BorderThickness="1.25"
+                                Background="Transparent" BorderBrush="{StaticResource Brush.TextTertiary}">
+                            <Path x:Name="Mark" Style="{StaticResource Icon}" Data="{StaticResource Icon.Check}" Stroke="{StaticResource Brush.OnAccent}" StrokeThickness="1.75" Margin="-1.25" Visibility="Collapsed" />
+                        </Border>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Brush.AccentFill}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brush.AccentFill}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Navegação lateral -->
     <Style x:Key="Nav.Item" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Brush.TextSecondary}" />

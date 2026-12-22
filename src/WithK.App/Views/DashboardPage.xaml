@@ -113,11 +113,11 @@
                         <TextBlock Text="Nada a mostrar." Style="{StaticResource Text.Body}" Visibility="{Binding HasCategories, Converter={StaticResource Hidden}}" />
                     </StackPanel>
 
-                    <!-- Maiores itens -->
+                    <!-- Recomendações prioritárias -->
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="Maiores itens" Style="{StaticResource Text.Section}" />
-                        <TextBlock Text="Só confiança alta e moderada" Style="{StaticResource Text.Caption}" Margin="0,2,0,6" />
-                        <ItemsControl ItemsSource="{Binding TopItems}" Focusable="False" Margin="-8,0">
+                        <TextBlock Text="Recomendações prioritárias" Style="{StaticResource Text.Section}" />
+                        <TextBlock Text="As de evidência mais forte primeiro. Nada está marcado." Style="{StaticResource Text.Caption}" Margin="0,2,0,6" />
+                        <ItemsControl ItemsSource="{Binding Priorities}" Focusable="False" Margin="-8,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:ResultItemViewModel}">
                                     <Button Style="{StaticResource Button.Ghost}" HorizontalContentAlignment="Stretch" Padding="8,7"
@@ -128,14 +128,14 @@
                                             <c:ConfidenceMark DockPanel.Dock="Right" Level="{Binding ConfidenceLevel, Mode=OneWay}" Margin="12,0,0,0" />
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Style="{StaticResource Text.Path}" Margin="0,1,0,0"><Run Text="{Binding CategoryText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Folder, Mode=OneWay}" /></TextBlock>
+                                                <TextBlock Style="{StaticResource Text.Path}" Margin="0,1,0,0"><Run Text="{Binding RecommendationText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Reason, Mode=OneWay}" /></TextBlock>
                                             </StackPanel>
                                         </DockPanel>
                                     </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <TextBlock Text="{Binding TopItemsMessage}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" Visibility="{Binding HasTopItems, Converter={StaticResource Hidden}}" />
+                        <TextBlock Text="{Binding PrioritiesMessage}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" Visibility="{Binding HasPriorities, Converter={StaticResource Hidden}}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>

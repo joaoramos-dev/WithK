@@ -1,5 +1,6 @@
 using System.Globalization;
 using WithK.Domain.Classification;
+using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 
 namespace WithK.App.Design;
@@ -59,6 +60,15 @@ public static class Formatting
         ItemCategory.Large => "Volumosos",
         ItemCategory.AbandonedFolder => "Pastas abandonadas",
         _ => "Outros",
+    };
+
+    public static string Name(RecommendedAction action) => action switch
+    {
+        RecommendedAction.CanGo => "Pode sair",
+        RecommendedAction.Review => "Revise antes",
+        RecommendedAction.Keep => "Melhor manter",
+        RecommendedAction.Informational => "Só informativo",
+        _ => "Não mexer",
     };
 
     public static string Name(Confidence confidence) => confidence switch

@@ -169,6 +169,28 @@ public class ClassificationStageTests
         Assert.Equal(1000, Item(r, b.FullPath).RecoverableBytes);
     }
 
+    [Theory]
+    [InlineData(Cache + @"\a.bin")]
+    [InlineData(Local + @"\Temp\a.bin")]
+    [InlineData(Local + @"\Temp\pasta\a.bin")]
+    public async Task Copy_in_a_disposable_folder_never_vouches_for_the_others(string disposable)
+    {
+        FileEntry cached = Entry(disposable, age: 900), a = Entry(Downloads + @"\a.bin"), b = Entry(@"D:\x\a.bin");
+
+        // Só uma cópia fora: ela é um arquivo comum, e não um excedente.
+        var (one, _) = await Run([cached, a], Fingerprint([[Copy(1, cached), Copy(2, a)]]));
+        Assert.NotEqual(ItemCategory.Duplicate, Item(one, a.FullPath).Category);
+        Assert.Null(Item(one, a.FullPath).DuplicateGroup);
+        Assert.Equal(Confidence.Low, Item(one, a.FullPath).Confidence);
+
+        // Duas cópias fora: uma delas é a referência.
+        var (two, _) = await Run([cached, a, b], Fingerprint([[Copy(1, cached), Copy(2, a), Copy(3, b)]]));
+        Assert.True(Item(two, b.FullPath).Facts.IsReferenceCopy);
+        Assert.Equal((0L, 1000L), (Item(two, b.FullPath).RecoverableBytes, Item(two, b.FullPath).OwnBytes));
+        Assert.Equal(2, two.Items.Count(i => i.DuplicateGroup is not null));
+        Assert.All(two.Items, i => Assert.False(i.DuplicateGroup is not null && i.Facts.IsFromCatalog));
+    }
+
     [Fact]
     public async Task Hardlinks_share_the_worst_risk_and_free_space_only_if_all_links_are_known()
     {
