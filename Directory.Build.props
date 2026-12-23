@@ -11,7 +11,16 @@
     <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
     <Company>WithK</Company>
     <Product>WithK</Product>
-    <Version>0.2.0</Version>
+    <Version>1.0.0</Version>
+    <!-- Versões exatas de todos os pacotes, também os indiretos. release.ps1 recusa qualquer diferença. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Única plataforma publicada. Em todos os projetos, para a trava valer também na publicação. -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <!-- O programa publicado não leva os caminhos da máquina em que foi compilado. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PathMap>$(MSBuildThisFileDirectory)=/withk/</PathMap>
   </PropertyGroup>
 
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">

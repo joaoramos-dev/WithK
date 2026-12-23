@@ -31,7 +31,7 @@ Nenhuma correção mudou o que pode ser movido ou excluído.
 | Logs e registros podem conter caminhos de arquivos. | Baixa | Ficam só na pasta do usuário, que outras contas comuns não leem, e nada é enviado. Os registros precisam do caminho para devolver o arquivo. As mensagens escritas pelo WithK no log trazem só contagens; um caminho só aparece dentro do detalhe de uma falha. |
 | Mensagens de falha nas telas incluem o texto do Windows. | Baixa | Aparecem só para quem está usando o app e ajudam a entender o que houve, como falta de permissão. |
 | Um programa malicioso rodando na mesma conta pode alterar os registros. | Baixa | Ele já poderia alterar os próprios arquivos. O app confere os caminhos, o tamanho e o conteúdo antes de devolver ou excluir, então um registro adulterado não faz o WithK tocar em um arquivo fora da quarentena. |
-| O executável ainda não é assinado. | Baixa | A assinatura é assunto da Fase 12. |
+| O executável ainda não é assinado. | Baixa | Decisão da Fase 12: a versão 1.0 é para uso próprio e pessoas próximas. O SHA-256 permite conferir o arquivo. |
 
 ## Linhas sem teste nas classes que movem ou excluem
 

@@ -5,6 +5,9 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\WithK.ico</ApplicationIcon>
+    <Description>Analisador de armazenamento</Description>
+    <AssemblyTitle>WithK</AssemblyTitle>
     <AssemblyName>WithK</AssemblyName>
     <RootNamespace>WithK.App</RootNamespace>
     <!-- Necessário para o código gerado por LibraryImport (P/Invoke da barra de título escura). -->
@@ -17,6 +20,11 @@
     <ProjectReference Include="..\WithK.Infrastructure\WithK.Infrastructure.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <!-- As licenças exigem que o aviso acompanhe o programa, que é um arquivo só. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 
 </Project>

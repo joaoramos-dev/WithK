@@ -10,14 +10,25 @@ using WithK.Application.Abstractions;
 
 namespace WithK.App;
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "O WPF não descarta a aplicação; OnExit libera os campos.")]
 public partial class App : System.Windows.Application
 {
     private ServiceProvider? _services;
     private ILogger<App>? _logger;
+    private SingleInstance? _instance;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        _instance = new SingleInstance();
+        if (_instance.Result != InstanceResult.First)
+        {
+            if (_instance.Result == InstanceResult.OpenAsAdministrator)
+                MessageBox.Show("O WithK já está aberto como administrador. Use aquela janela, ou feche-a antes de abrir outra.", "WithK", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
 
         _services = CompositionRoot.Build();
         _logger = _services.GetRequiredService<ILogger<App>>();
@@ -33,6 +44,7 @@ public partial class App : System.Windows.Application
         var window = _services.GetRequiredService<ShellWindow>();
         MainWindow = window;
         window.Show();
+        _instance.Listen(() => Dispatcher.BeginInvoke(window.BringToFront));
         _ = _services.GetRequiredService<RemovalViewModel>().RecoverAsync();
     }
 
@@ -41,6 +53,7 @@ public partial class App : System.Windows.Application
         if (_logger != null)
             AppLog.Stopped(_logger, e.ApplicationExitCode);
         _services?.Dispose();
+        _instance?.Dispose();
         base.OnExit(e);
     }
 

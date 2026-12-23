@@ -21,6 +21,14 @@ public partial class ShellWindow : Window
             SourceInitialized += (_, _) => UseDarkTitleBar();
     }
 
+    /// <summary>O usuário tentou abrir o programa de novo.</summary>
+    public void BringToFront()
+    {
+        if (WindowState == WindowState.Minimized)
+            SystemCommands.RestoreWindow(this);
+        Activate();
+    }
+
     /// <summary>Fechar no meio de uma análise, remoção, devolução ou exclusão a cancela e espera o arquivo atual terminar.</summary>
     protected override async void OnClosing(CancelEventArgs e)
     {
