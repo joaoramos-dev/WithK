@@ -1,12 +1,86 @@
-# WithK — Intelligent Storage Analyzer
+# WithK
 
-Aplicação desktop para Windows que analisa o armazenamento, identifica desperdício real de espaço e recomenda remoções explicáveis, com segurança acima do espaço recuperado.
+Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica cada recomendação e só mexe em arquivos depois da sua confirmação.
 
-**Versão 1.0.0.** Um único `WithK.exe`, sem instalação, sem administrador e sem internet: veja [como usar, atualizar e remover](docs/uso.md).
+**[Baixar o WithK.exe](https://github.com/joaoramos-dev/WithK/releases/latest)** · [Como usar, atualizar e remover](docs/uso.md)
 
-A interface mostra o uso das unidades, executa a análise e lista os itens com a recomendação e o motivo de cada um. Você pode marcar itens, um a um ou por grupos seguros, revisar o que sairia e, depois de confirmar, mover para uma quarentena recuperável. Por trás dela estão a varredura somente leitura (Discovery), a confirmação de duplicatas por hash (Fingerprinting), a decisão de proteção por arquivo (Context Analysis) e a classificação com categoria, risco e confiança explicados. Depois da sua confirmação, o app move os arquivos para `<unidade>\.withk\quarantine`, com registro e opção de devolver. Isso não libera espaço. No Histórico, você escolhe o que devolver e o que excluir para sempre. A exclusão definitiva só alcança o que já está na quarentena, exige uma confirmação própria e nunca é automática. Planejamento e decisões em [`docs/`](docs/):
+![Visão geral do WithK, com o uso das unidades, o espaço por categoria e as recomendações prioritárias](docs/imagens/visao-geral.png)
 
-- [Fase 01: arquitetura, stack e planejamento](docs/fase-01-arquitetura.md) (aprovada)
+*As imagens usam dados fictícios.*
+
+## Como funciona
+
+1. **Analise.** Escolha as pastas. A análise só lê: nenhum arquivo é alterado.
+2. **Entenda.** Cada item mostra o motivo da recomendação, os riscos e o nível de confiança.
+3. **Revise e confirme.** Você marca o que pode sair e confere a lista antes de qualquer mudança.
+4. **Mude de ideia, se quiser.** Os arquivos vão para uma quarentena, de onde podem voltar ao local de origem.
+
+> **Mover para a quarentena não libera espaço.** Os arquivos continuam no mesmo disco. O espaço só volta quando você os exclui para sempre, no Histórico, com outra confirmação. Essa exclusão não pode ser desfeita.
+
+| Por que um item foi sugerido | Revisão antes de mover |
+|---|---|
+| ![Detalhes de um arquivo duplicado, com evidências e cuidados](docs/imagens/detalhes.png) | ![Lista do que vai sair e do que vai ficar](docs/imagens/revisao.png) |
+
+## O que ele encontra
+
+- Temporários e resíduos, como instaladores antigos e despejos de memória
+- Caches de aplicações conhecidas, como Chrome, Edge, Firefox, Discord, Spotify, Teams, VS Code, npm, NuGet, pip e Yarn
+- Caches de aplicações que não foram encontradas no computador
+- Arquivos duplicados, confirmados pelo conteúdo (SHA-256)
+- Arquivos volumosos e pastas sem atividade há muito tempo
+
+## Segurança
+
+- Nada sai do lugar sem a sua confirmação, e não há limpeza em segundo plano.
+- Arquivos do Windows, programas instalados e dados de aplicações, como perfis, sessões e configurações, são protegidos e não podem ser marcados.
+- Nenhuma recomendação se baseia em um único indicador, como a idade do arquivo.
+- Cada arquivo é conferido de novo logo antes de sair. Se mudou ou está em uso, ele fica.
+- Toda operação fica registrada no Histórico.
+- Funciona sem internet, não envia dados e não pede administrador.
+
+Confiança indica a força das evidências, não garantia de segurança. Confira a lista antes de confirmar. Os detalhes estão na [revisão de segurança](docs/fase-11-seguranca.md).
+
+## Instalação
+
+Não há. Baixe o `WithK.exe`, coloque-o em uma pasta sua e abra. O .NET já vem dentro.
+
+- **Requisitos:** Windows 10 ou 11 de 64 bits. Foi testado só no Windows 11.
+- **Aviso do Windows:** o programa ainda não tem assinatura digital, então pode aparecer um aviso de programa desconhecido. O [guia de uso](docs/uso.md) mostra como conferir se o arquivo é o original.
+
+## Desenvolvimento
+
+C# e .NET 10 com WPF, em quatro camadas. Os testes de arquitetura garantem a direção das dependências.
+
+| Projeto | Papel |
+|---|---|
+| `src/WithK.Domain` | Regras de proteção, classificação, risco e recomendação, sem acesso a arquivos |
+| `src/WithK.Application` | Etapas da análise e casos de uso |
+| `src/WithK.Infrastructure` | Acesso ao Windows: varredura, aplicações instaladas, quarentena e registros |
+| `src/WithK.App` | Interface |
+| `rules/apps` | Regras das aplicações conhecidas, em JSON |
+| `tests` | Testes por camada, com arquivos artificiais e um computador fictício |
+
+Para compilar e testar, instale o [SDK do .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0), versão 10.0.405 ou mais recente, e rode no PowerShell:
+
+```powershell
+$env:WITHK_SKIP_DEV_ENV = '1'
+.\build.ps1
+```
+
+Sem essa variável, o script procura o SDK em `E:\dotnet` e guarda os caches em `E:\.devcache`. Para usar outras pastas, defina `WITHK_DOTNET_ROOT` e `WITHK_DEV_CACHE`.
+
+Para abrir o programa a partir do código:
+
+```powershell
+dotnet run --project src/WithK.App
+```
+
+Para gerar o `WithK.exe`, siga o [roteiro de versão](docs/gerar-versao.md).
+
+<details>
+<summary>Planejamento e decisões de cada fase</summary>
+
+- [Fase 01: arquitetura, stack e planejamento](docs/fase-01-arquitetura.md)
 - [Fase 02: estrutura do projeto e infraestrutura](docs/fase-02-plano.md)
 - [Fase 03: scanner e metadados](docs/fase-03-plano.md)
 - [Fase 04: fingerprinting e duplicatas](docs/fase-04-plano.md)
@@ -16,55 +90,11 @@ A interface mostra o uso das unidades, executa a análise e lista os itens com a
 - [Fase 08: recomendações e seleção](docs/fase-08-plano.md)
 - [Fase 09: remoção segura e quarentena](docs/fase-09-plano.md)
 - [Fase 10: histórico, restauração e esvaziamento da quarentena](docs/fase-10-plano.md)
-- [Fase 11: testes, otimização e hardening](docs/fase-11-plano.md), com a [revisão de segurança](docs/fase-11-seguranca.md)
+- [Fase 11: testes, otimização e hardening](docs/fase-11-plano.md)
 - [Fase 12: build, empacotamento e distribuição](docs/fase-12-plano.md)
 
-## Stack
+</details>
 
-C# / .NET 10 (LTS) + WPF, Clean Architecture em 4 camadas.
+## Licenças
 
-| Projeto | TFM | Papel |
-|---|---|---|
-| `src/WithK.Domain` | `net10.0` | Entidades e regras puras (proteção, classificação, risco, recomendação), sem I/O |
-| `src/WithK.Application` | `net10.0` | Pipeline de análise, casos de uso e portas (`Abstractions/`) |
-| `src/WithK.Infrastructure` | `net10.0-windows` | Implementações Windows: relógio, pastas, log; depois scanner, Shell, Restart Manager, SQLite, quarentena |
-| `src/WithK.App` | `net10.0-windows` | Shell WPF (MVVM), design system em `Design/`, raiz de composição |
-| `tests/WithK.TestKit` | | `SandboxBuilder` (árvores de arquivos artificiais), `FakeSystem` (computador fictício em memória), `FakeClock` |
-| `tests/WithK.CrashHost` | | Programa auxiliar, encerrado à força pelos testes de interrupção. Só aceita pastas criadas por eles |
-| `tests/WithK.*.Tests` | | Testes por camada e testes de arquitetura |
-
-A direção das dependências (App → Application → Domain; Infrastructure implementa Application) é garantida por `tests/WithK.Architecture.Tests`.
-
-## Ambiente de desenvolvimento
-
-O SDK e os caches ficam em E: (C: estava sem espaço):
-
-- .NET SDK 10.0.405 em `E:\dotnet`, fixado por `global.json`;
-- NuGet, temporários e home da CLI em `E:\.devcache`.
-
-```powershell
-.\build.ps1                       # restore + build + test (carrega o ambiente sozinho)
-.\build.ps1 -Heavy                # inclui os testes de volume, bem mais demorados
-```
-
-Para gerar o `WithK.exe` de uma versão, siga [este roteiro](docs/gerar-versao.md).
-
-Para usar `dotnet` diretamente, carregue o ambiente na sessão:
-
-```powershell
-. .\tools\dev-env.ps1
-```
-
-```powershell
-dotnet run --project src/WithK.App
-```
-
-Logs de diagnóstico: `%LOCALAPPDATA%\WithK\logs\withk-yyyyMMdd.log` (14 dias).
-
-## Regras inegociáveis (resumo da especificação)
-
-- Segurança acima de espaço recuperado; nenhuma exclusão sem autorização explícita.
-- Nenhuma exclusão permanente por padrão (Lixeira ou quarentena restaurável).
-- Nenhuma alteração no Windows durante a análise; nenhuma remoção de recursos em uso.
-- Nenhuma classificação baseada em um único indicador; toda recomendação tem justificativa.
-- Toda remoção é auditável; funciona sem internet; IA nunca autoriza exclusões.
+As licenças dos componentes de terceiros estão em [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). O código do WithK ainda não tem uma licença de uso definida.
