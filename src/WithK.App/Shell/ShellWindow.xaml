@@ -46,10 +46,7 @@
         <Border Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0">
             <DockPanel Margin="12,20,12,14">
                 <StackPanel DockPanel.Dock="Top" Margin="10,0,10,24" Orientation="Horizontal">
-                    <Border Width="22" Height="22" CornerRadius="{StaticResource Radius.Medium}" Background="{StaticResource Brush.AccentFill}">
-                        <TextBlock Text="K" FontWeight="Bold" FontSize="12" Foreground="{StaticResource Brush.OnAccent}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Image Source="/WithK;component/Assets/Logo.png" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="WithK" FontFamily="{StaticResource Font.Display}" FontSize="{StaticResource FontSize.BodyLarge}"
                                FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>

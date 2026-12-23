@@ -1,3 +1,5 @@
+<img src="docs/imagens/icone.png" alt="" width="96" />
+
 # WithK
 
 Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica cada recomendação e só mexe em arquivos depois da sua confirmação.
