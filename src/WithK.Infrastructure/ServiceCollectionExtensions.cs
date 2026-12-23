@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WithK.Application.Abstractions;
+using WithK.Application.Assistant;
 using WithK.Infrastructure.Apps;
 using WithK.Infrastructure.Cleanup;
 using WithK.Infrastructure.FileSystem;
@@ -29,6 +30,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDriveSpaceProvider, DriveSpaceProvider>();
         services.AddSingleton<IFileRevealer, FileRevealer>();
         services.AddSingleton<ILastAnalysisStore, LastAnalysisStore>();
+        services.AddSingleton<IAssistantSettingsStore, AssistantSettingsStore>();
         services.AddSingleton<IFileHolder, FileHolder>();
         services.AddSingleton<IQuarantineStore, QuarantineStore>();
         services.AddSingleton<IOperationJournal, OperationJournal>();

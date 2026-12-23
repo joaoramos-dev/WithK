@@ -8,11 +8,6 @@
         "resolved": "2.9.3",
         "contentHash": "/Kq28fCE7MjOV42YLVRAJzRF0WmEqsmflm0cfpMjGtzQ2lR5mYVj1/i0Y8uDAOLczkL3/jArrwehfMD0YogMAA=="
       },
-      "Microsoft.Extensions.DependencyInjection.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.16",
-        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
-      },
       "Microsoft.Extensions.Options": {
         "type": "Transitive",
         "resolved": "10.0.16",
@@ -31,7 +26,7 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
-          "WithK.Domain": "[1.0.0, )"
+          "WithK.Domain": "[1.3.0, )"
         }
       },
       "withk.domain": {
@@ -42,13 +37,13 @@
         "dependencies": {
           "Microsoft.Extensions.Logging": "[10.0.16, )",
           "System.IO.Hashing": "[10.0.16, )",
-          "WithK.Application": "[1.0.0, )"
+          "WithK.Application": "[1.3.0, )"
         }
       },
       "withk.testkit": {
         "type": "Project",
         "dependencies": {
-          "WithK.Application": "[1.0.0, )"
+          "WithK.Application": "[1.3.0, )"
         }
       },
       "Microsoft.Extensions.DependencyInjection": {
@@ -59,6 +54,12 @@
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
       },
       "Microsoft.Extensions.Logging": {
         "type": "CentralTransitive",

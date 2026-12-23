@@ -54,7 +54,7 @@ if ($extra) { throw "A publicação deveria ter só o WithK.exe, mas também tro
 # O .exe é comprimido: a conferência é nas partes do WithK que entraram nele.
 Write-Host '==> conferir dados desta máquina' -ForegroundColor Cyan
 $parts = @(Get-ChildItem src\*\obj\Release\*\win-x64\WithK*.dll)
-if ($parts.Count -ne 4) { throw "Esperadas 4 partes do WithK, encontradas $($parts.Count)." }
+if ($parts.Count -ne 5) { throw "Esperadas 5 partes do WithK, encontradas $($parts.Count)." }
 foreach ($part in $parts) {
     $bytes = [IO.File]::ReadAllBytes($part.FullName)
     $texts = [Text.Encoding]::UTF8.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)

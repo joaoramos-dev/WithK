@@ -4,11 +4,13 @@ using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
 using WithK.Application.Analysis;
+using WithK.Application.Assistant;
 using WithK.Application.Cleanup;
 using WithK.Application.Pipeline.Classification;
 using WithK.Application.Pipeline.Context;
 using WithK.Application.Pipeline.Discovery;
 using WithK.Application.Pipeline.Fingerprinting;
+using WithK.Assistant;
 using WithK.Infrastructure;
 
 namespace WithK.App;
@@ -21,6 +23,7 @@ public static class CompositionRoot
     {
         var services = new ServiceCollection();
         services.AddWithKInfrastructure();
+        services.AddWithKAssistant();
         services.AddTransient<DiscoveryStage>();
         services.AddTransient<FingerprintStage>();
         services.AddTransient<ContextStage>();
@@ -41,6 +44,9 @@ public static class CompositionRoot
         services.AddSingleton<RemovalViewModel>();
         services.AddSingleton<PurgeViewModel>();
         services.AddSingleton<QuarantineViewModel>();
+        services.AddSingleton<AssistantViewModel>();
+        services.AddSingleton(PrivateNames.Current);
+        services.AddSingleton<QuestionViewModel>();
         services.AddSingleton<ResultsViewModel>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AnalysisViewModel>();

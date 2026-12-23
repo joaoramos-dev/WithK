@@ -25,7 +25,8 @@ public class ReadOnlyTests
         Assert.Empty(Calls(DomainAssembly.Reference));
         Assert.Empty(Calls(ApplicationAssembly.Reference));
         Assert.Empty(Calls(typeof(WithK.App.CompositionRoot).Assembly));
-        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle", "OperationJournal: Move", "QuarantineStore: Delete"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
+        Assert.Empty(Calls(typeof(WithK.Assistant.CredentialStore).Assembly));
+        Assert.Equal(["AssistantSettingsStore: Move", "FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle", "OperationJournal: Move", "QuarantineStore: Delete"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
     }
 
     [Fact]
@@ -33,7 +34,7 @@ public class ReadOnlyTests
     {
         var app = typeof(WithK.App.CompositionRoot).Assembly;
         var infrastructure = typeof(WithK.Infrastructure.SystemClock).Assembly;
-        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, infrastructure, app];
+        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, infrastructure, app, typeof(WithK.Assistant.CredentialStore).Assembly];
 
         Assert.Equal(["RemovalViewModel"], Callers(all, "RemovalApproval", "Grant"));
         Assert.Equal(["RemovalViewModel"], Callers(all, "RemovalExecutor", "ExecuteAsync"));
@@ -46,13 +47,23 @@ public class ReadOnlyTests
     [Fact]
     public void Only_the_purge_review_can_delete_for_good()
     {
-        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, typeof(WithK.Infrastructure.SystemClock).Assembly, typeof(WithK.App.CompositionRoot).Assembly];
+        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, typeof(WithK.Infrastructure.SystemClock).Assembly, typeof(WithK.App.CompositionRoot).Assembly, typeof(WithK.Assistant.CredentialStore).Assembly];
         Assert.Equal(["PurgeViewModel"], Callers(all, "PurgeApproval", "Grant"));
         Assert.Equal(["PurgeViewModel"], Callers(all, "QuarantinePurger", "ExecuteAsync"));
         Assert.Equal(["QuarantinePurger"], Callers(all, "IHeldFile", "Delete"));
         Assert.Equal(["FileHolder"], Callers(all, "NativeFile", "Delete"));
         // Só o manifesto e a pasta vazia de uma operação.
         Assert.Equal(["QuarantinePurger"], Callers(all, "IQuarantineStore", "RemoveIfEmpty"));
+    }
+
+    /// <summary>Só o teste da página e a pergunta de um item falam com a IA, e só o bloco dela mostra a resposta.</summary>
+    [Fact]
+    public void Only_two_clicks_can_ask_the_assistant()
+    {
+        Assembly[] all = [DomainAssembly.Reference, ApplicationAssembly.Reference, typeof(WithK.Infrastructure.SystemClock).Assembly, typeof(WithK.App.CompositionRoot).Assembly];
+        Assert.Equal(["AssistantViewModel", "QuestionViewModel"], Callers(all, "IExplanationProvider", "AskAsync"));
+        Assert.Equal(["AssistantViewModel", "QuestionViewModel"], Callers(all, "AssistantOpinion", "Parse"));
+        Assert.Equal(["QuestionViewModel"], Callers(all, "AssistantQuestion", "For"));
     }
 
     /// <summary>Tipos que chamam um método, no próprio assembly dele ou em outro.</summary>

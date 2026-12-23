@@ -16,6 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WithK.Application\WithK.Application.csproj" />
+    <!-- Só a raiz de composição conhece a parte que usa a rede. -->
+    <ProjectReference Include="..\WithK.Assistant\WithK.Assistant.csproj" />
     <!-- Infrastructure só é usada na raiz de composição (App.xaml.cs / CompositionRoot). -->
     <ProjectReference Include="..\WithK.Infrastructure\WithK.Infrastructure.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
@@ -30,5 +32,20 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
+
+  <!--
+    Compilar antes o pacote da Anthropic somaria 46 MB ao programa. Ele só é usado em uma pergunta, que espera a rede, e
+    pode ser compilado na hora. PublishReadyToRunExclude não basta quando a publicação é um arquivo só: o SDK ainda o
+    compila à parte. Se um SDK futuro mudar estes nomes internos, o programa continua igual, só que maior.
+  -->
+  <ItemGroup>
+    <PublishReadyToRunCompositeExclusions Include="Anthropic.dll" />
+  </ItemGroup>
+  <Target Name="KeepAnthropicSmall" AfterTargets="_PrepareForReadyToRunCompilation">
+    <ItemGroup>
+      <_ReadyToRunCompileList Remove="@(_ReadyToRunCompileList)" Condition="'%(Filename)' == 'Anthropic'" />
+      <_ReadyToRunFilesToPublish Remove="@(_ReadyToRunFilesToPublish)" Condition="'%(Filename)' == 'Anthropic'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

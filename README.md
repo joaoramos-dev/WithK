@@ -32,6 +32,12 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 - Arquivos duplicados, confirmados pelo conteúdo (SHA-256)
 - Arquivos volumosos e pastas sem atividade há muito tempo
 
+## IA opcional
+
+Para um item que você não reconhece, dá para perguntar a uma IA o que ele provavelmente é. Ela só explica: a recomendação, a confiança e a seleção continuam iguais, e ela não marca nem exclui nada.
+
+Serve um modelo no seu computador, pelo Ollama ou LM Studio, ou um serviço na nuvem com a sua chave de API. Se o texto pode sair da máquina, o WithK mostra exatamente o que vai enviar e espera a sua autorização, item por item. O conteúdo dos arquivos nunca é enviado.
+
 ## Segurança
 
 - Nada sai do lugar sem a sua confirmação, e não há limpeza em segundo plano.
@@ -39,7 +45,7 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 - Nenhuma recomendação se baseia em um único indicador, como a idade do arquivo.
 - Cada arquivo é conferido de novo logo antes de sair. Se mudou ou está em uso, ele fica.
 - Toda operação fica registrada no Histórico.
-- Funciona sem internet, não envia dados e não pede administrador.
+- Funciona sem internet e não pede administrador. Só usa a rede se você ligar a [IA opcional](docs/uso.md#ia-opcional), que vem desligada.
 
 Confiança indica a força das evidências, não garantia de segurança. Confira a lista antes de confirmar. Os detalhes estão na [revisão de segurança](docs/fase-11-seguranca.md).
 
@@ -52,13 +58,14 @@ Não há. Baixe o `WithK.exe`, coloque-o em uma pasta sua e abra. O .NET já vem
 
 ## Desenvolvimento
 
-C# e .NET 10 com WPF, em quatro camadas. Os testes de arquitetura garantem a direção das dependências.
+C# e .NET 10 com WPF, em camadas. Os testes de arquitetura garantem a direção das dependências.
 
 | Projeto | Papel |
 |---|---|
 | `src/WithK.Domain` | Regras de proteção, classificação, risco e recomendação, sem acesso a arquivos |
 | `src/WithK.Application` | Etapas da análise e casos de uso |
 | `src/WithK.Infrastructure` | Acesso ao Windows: varredura, aplicações instaladas, quarentena e registros |
+| `src/WithK.Assistant` | IA opcional: a única parte que usa a rede |
 | `src/WithK.App` | Interface |
 | `rules/apps` | Regras das aplicações conhecidas, em JSON |
 | `tests` | Testes por camada, com arquivos artificiais e um computador fictício |
@@ -95,6 +102,7 @@ Para gerar o `WithK.exe`, siga o [roteiro de versão](docs/gerar-versao.md).
 - [Fase 10: histórico, restauração e esvaziamento da quarentena](docs/fase-10-plano.md)
 - [Fase 11: testes, otimização e hardening](docs/fase-11-plano.md)
 - [Fase 12: build, empacotamento e distribuição](docs/fase-12-plano.md)
+- [Fase 13: IA opcional para explicar itens](docs/fase-13-plano.md)
 
 </details>
 

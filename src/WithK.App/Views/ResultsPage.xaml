@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:WithK.App.Design.Controls"
              xmlns:r="clr-namespace:WithK.Domain.Recommendations;assembly=WithK.Domain"
+             xmlns:views="clr-namespace:WithK.App.Views"
              xmlns:vm="clr-namespace:WithK.App.ViewModels">
     <UserControl.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding CloseDetailsCommand}" />
@@ -46,9 +47,6 @@
                     <Setter Property="Visibility" Value="Visible" />
                 </DataTrigger>
             </Style.Triggers>
-        </Style>
-        <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
-            <Setter Property="Margin" Value="0,16,0,3" />
         </Style>
         <DataTemplate x:Key="TextRow">
             <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="0,1" />
@@ -373,6 +371,7 @@
                         </ItemsControl>
                         <TextBlock Text="Proteção" Style="{StaticResource Label}" />
                         <TextBlock Text="{Binding ProtectionText}" Style="{StaticResource Text.Body}" />
+                        <views:QuestionView DataContext="{Binding DataContext.Question, RelativeSource={RelativeSource AncestorType={x:Type views:ResultsPage}}}" />
                         <TextBlock Text="Outros caminhos dos mesmos dados" Style="{StaticResource Label}" Visibility="{Binding OtherPaths.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
                         <ItemsControl ItemsSource="{Binding OtherPaths}" ItemTemplate="{StaticResource TextRow}" Focusable="False" />
                     </StackPanel>

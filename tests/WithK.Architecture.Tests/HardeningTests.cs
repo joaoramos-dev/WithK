@@ -11,7 +11,9 @@ namespace WithK.Architecture.Tests;
 /// <summary>Garantias que valem para o programa inteiro, lidas do código compilado.</summary>
 public class HardeningTests
 {
-    private static readonly Assembly[] All = [DomainAssembly.Reference, ApplicationAssembly.Reference, typeof(WithK.Infrastructure.SystemClock).Assembly, typeof(WithK.App.CompositionRoot).Assembly];
+    private static readonly Assembly Assistant = typeof(WithK.Assistant.CredentialStore).Assembly;
+
+    private static readonly Assembly[] All = [DomainAssembly.Reference, ApplicationAssembly.Reference, typeof(WithK.Infrastructure.SystemClock).Assembly, typeof(WithK.App.CompositionRoot).Assembly, Assistant];
 
     /// <summary>Tipos usados por um assembly, com o namespace.</summary>
     private static List<string> TypesUsedBy(Assembly assembly)
@@ -22,14 +24,27 @@ public class HardeningTests
     }
 
     [Fact]
-    public void Nothing_uses_the_network_or_starts_other_programs()
+    public void Only_the_optional_assistant_uses_the_network_and_nothing_starts_other_programs()
     {
         foreach (var assembly in All)
         {
-            Assert.DoesNotContain(TypesUsedBy(assembly), t => t.StartsWith("System.Net.", StringComparison.Ordinal) || t.StartsWith("System.Runtime.Remoting", StringComparison.Ordinal)
+            Assert.DoesNotContain(TypesUsedBy(assembly), t => t.StartsWith("System.Runtime.Remoting", StringComparison.Ordinal)
                 || t is "System.Diagnostics.ProcessStartInfo" or "System.Windows.Controls.WebBrowser" or "System.Windows.Navigation.NavigationWindow");
-            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("System.Net", StringComparison.Ordinal));
+            if (assembly == Assistant)
+                continue;
+            Assert.DoesNotContain(TypesUsedBy(assembly), t => t.StartsWith("System.Net.", StringComparison.Ordinal));
+            Assert.DoesNotContain(assembly.GetReferencedAssemblies(), a => a.Name!.StartsWith("System.Net", StringComparison.Ordinal) || a.Name == "Anthropic");
         }
+    }
+
+    /// <summary>Quem fala com a IA não alcança itens, seleção, aprovação, quarentena, remoção nem arquivos.</summary>
+    [Fact]
+    public void Assistant_only_knows_its_own_contract()
+    {
+        var types = TypesUsedBy(Assistant);
+        Assert.Contains("WithK.Application.Assistant.AssistantQuestion", types);
+        Assert.All(types.Where(t => t.StartsWith("WithK.", StringComparison.Ordinal)), t => Assert.StartsWith("WithK.Application.Assistant.", t, StringComparison.Ordinal));
+        Assert.DoesNotContain(types, t => t is "System.IO.File" or "System.IO.FileInfo" or "System.IO.Directory" or "System.IO.DirectoryInfo" or "System.IO.FileStream");
     }
 
     [Fact]

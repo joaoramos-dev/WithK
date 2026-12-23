@@ -11,7 +11,7 @@ public sealed partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     private PageViewModel _current;
 
-    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history, RemovalViewModel removal, PurgeViewModel purge)
+    public ShellViewModel(DashboardViewModel dashboard, AnalysisViewModel analysis, ResultsViewModel results, HistoryViewModel history, RemovalViewModel removal, PurgeViewModel purge, AssistantViewModel assistant)
     {
         ArgumentNullException.ThrowIfNull(dashboard);
         Analysis = analysis;
@@ -20,7 +20,7 @@ public sealed partial class ShellViewModel : ObservableObject
         Purge = purge;
         ArgumentNullException.ThrowIfNull(history);
         Quarantine = history.Quarantine;
-        Pages = [dashboard, analysis, results, history];
+        Pages = [dashboard, analysis, results, history, assistant];
         _all = [.. Pages, removal, purge];
         foreach (var page in _all)
         {

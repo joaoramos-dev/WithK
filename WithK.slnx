@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/WithK.App/WithK.App.csproj" />
     <Project Path="src/WithK.Application/WithK.Application.csproj" />
+    <Project Path="src/WithK.Assistant/WithK.Assistant.csproj" />
     <Project Path="src/WithK.Domain/WithK.Domain.csproj" />
     <Project Path="src/WithK.Infrastructure/WithK.Infrastructure.csproj" />
   </Folder>
@@ -9,6 +10,7 @@
     <Project Path="tests/WithK.App.Tests/WithK.App.Tests.csproj" />
     <Project Path="tests/WithK.Application.Tests/WithK.Application.Tests.csproj" />
     <Project Path="tests/WithK.Architecture.Tests/WithK.Architecture.Tests.csproj" />
+    <Project Path="tests/WithK.Assistant.Tests/WithK.Assistant.Tests.csproj" />
     <Project Path="tests/WithK.CrashHost/WithK.CrashHost.csproj" />
     <Project Path="tests/WithK.Domain.Tests/WithK.Domain.Tests.csproj" />
     <Project Path="tests/WithK.Infrastructure.Tests/WithK.Infrastructure.Tests.csproj" />

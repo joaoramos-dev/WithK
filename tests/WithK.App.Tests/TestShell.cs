@@ -4,6 +4,7 @@ using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.Application.Abstractions;
 using WithK.Application.Analysis;
+using WithK.Application.Assistant;
 using WithK.TestKit;
 
 namespace WithK.App.Tests;
@@ -13,15 +14,18 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
 {
     public const long GB = 1024L * 1024 * 1024;
 
-    public TestShell(FakeSystem? system = null)
+    public TestShell(FakeSystem? system = null, AssistantSettings? settings = null)
     {
         System = system ?? FakeSystem.Typical();
+        Ai.Settings = settings ?? AssistantSettings.Off;
         Selection = new SelectionViewModel(Session);
         Purge = new PurgeViewModel(System.CreatePurger(), Session, System.Clock, NullLogger<PurgeViewModel>.Instance);
         Removal = new RemovalViewModel(System.CreatePlanner(), System.CreateExecutor(), System.CreateRecovery(), System.CreateCatalog(), Purge, Session, Selection, this, System.Clock, NullLogger<RemovalViewModel>.Instance);
         Quarantine = new QuarantineViewModel(System.CreateCatalog(), System.CreateRecovery(), Purge, Session, System.Clock, NullLogger<QuarantineViewModel>.Instance);
         History = new HistoryViewModel(Removal, Purge, Quarantine);
-        Results = new ResultsViewModel(Session, Selection, Removal, this);
+        Assistant = new AssistantViewModel(Ai, Ai, Ai);
+        Question = new QuestionViewModel(Assistant, Ai, new PrivateNames(["u"], "PC-TESTE"));
+        Results = new ResultsViewModel(Session, Selection, Removal, this, Question);
         Dashboard = new DashboardViewModel(Session, Results, Quarantine, this, System.Clock);
         Analysis = new AnalysisViewModel(System.CreateRunner(), Session, this, this, new AnalysisDefaults(SyntheticSystem.Profile), NullLogger<AnalysisViewModel>.Instance);
     }
@@ -31,6 +35,12 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     public AnalysisSession Session { get; } = new();
 
     public SelectionViewModel Selection { get; }
+
+    public FakeAssistant Ai { get; } = new();
+
+    public AssistantViewModel Assistant { get; }
+
+    public QuestionViewModel Question { get; }
 
     public ResultsViewModel Results { get; }
 
@@ -63,7 +73,7 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     /// <summary>Janela real, fora da área visível e sem tomar o foco de quem está usando o computador.</summary>
     public ShellWindow Open(double width = 1240, double height = 800)
     {
-        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, History, Removal, Purge) { IsElevated = IsElevated })
+        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, History, Removal, Purge, Assistant) { IsElevated = IsElevated })
         {
             WindowStartupLocation = global::System.Windows.WindowStartupLocation.Manual,
             Left = -20_000,

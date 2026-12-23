@@ -69,6 +69,17 @@ public class LayerDependencyTests
     }
 
     [Fact]
+    public void Assistant_depends_only_on_application()
+    {
+        var refs = ReferencesOf(typeof(WithK.Assistant.CredentialStore).Assembly);
+        Assert.DoesNotContain("WithK.Infrastructure", refs);
+        Assert.DoesNotContain("WithK", refs);
+        foreach (var ui in UiAssemblies)
+            Assert.DoesNotContain(ui, refs);
+        Assert.DoesNotContain("Anthropic", ReferencesOf(ApplicationAssembly.Reference));
+    }
+
+    [Fact]
     public void Infrastructure_does_not_depend_on_ui()
     {
         var refs = ReferencesOf(typeof(WithK.Infrastructure.SystemClock).Assembly);

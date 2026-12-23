@@ -30,6 +30,9 @@
         <DataTemplate DataType="{x:Type vm:PurgeViewModel}">
             <views:PurgePage />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AssistantViewModel}">
+            <views:AssistantPage />
+        </DataTemplate>
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding OpenAnalysisCommand}" />
@@ -72,6 +75,9 @@
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Key}" Value="{x:Static vm:PageKey.History}">
                                     <Setter TargetName="PageIcon" Property="Data" Value="{StaticResource Icon.History}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Key}" Value="{x:Static vm:PageKey.Assistant}">
+                                    <Setter TargetName="PageIcon" Property="Data" Value="{StaticResource Icon.Assistant}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>

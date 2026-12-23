@@ -14,12 +14,35 @@ Baixe o `WithK.exe` em [Releases](https://github.com/joaoramos-dev/WithK/release
 - **Atalho.** Clique com o botão direito no `WithK.exe` e fixe-o em Iniciar ou na barra de tarefas.
 - **Uma janela só.** Abrir de novo traz para a frente a que já está aberta.
 
+## IA opcional
+
+A IA explica o que um item provavelmente é e o que conferir antes de decidir. Ela vem desligada. Pode errar, e nada no WithK muda com a resposta.
+
+1. Abra a página **IA (opcional)** e marque "Usar a IA nos detalhes dos itens".
+2. Escolha o serviço:
+
+   | Serviço | Do que precisa | O texto sai do computador? |
+   |---|---|---|
+   | Ollama | O Ollama aberto, com um modelo baixado por ele | Não, se o modelo roda aqui. Com um modelo na nuvem, o WithK avisa e pergunta antes. |
+   | LM Studio | O servidor local dele ligado | O WithK não consegue confirmar, então pergunta antes. |
+   | Claude | Chave de API do Claude Console | Sim, para a Anthropic. O uso é cobrado lá. |
+   | Outro serviço | Endereço `https` compatível com o da OpenAI e a chave | Sim, para o endereço informado. |
+
+   Planos de assinatura, como Claude Pro ou ChatGPT Plus, não servem: é preciso uma chave de API.
+3. Escolha o modelo e clique em **Testar**, que envia um item inventado.
+4. Em **Resultados**, abra um item e clique em **Perguntar à IA**. Se o texto pode sair do computador, leia o que será enviado e clique em **Enviar** ou **Não enviar**.
+
+O WithK envia o caminho, o tipo, o tamanho, a data, a categoria, as evidências e os riscos de um item por vez. Troca o nome do usuário e o do computador, mas o nome de um arquivo ou de uma pasta ainda pode revelar algo pessoal. Nunca envia o conteúdo dos arquivos, a lista de itens ou o histórico. O que o serviço faz com o texto depende das regras dele. O Claude Opus 5.6, por exemplo, exige que a Anthropic guarde os dados por 30 dias.
+
+A chave fica no Gerenciador de Credenciais do Windows, e as respostas somem ao fechar o programa.
+
 ## O que fica no computador
 
 | Onde | O quê |
 |---|---|
-| `%LOCALAPPDATA%\WithK` | Resumo da última análise, registros das operações e logs de diagnóstico (14 dias) |
+| `%LOCALAPPDATA%\WithK` | Resumo da última análise, registros das operações, escolhas da IA (sem a chave) e logs de diagnóstico (14 dias) |
 | `<unidade>\.withk\quarantine` | Arquivos que você mandou para a quarentena |
+| Gerenciador de Credenciais do Windows | Chaves da IA, se você guardou alguma, com nomes que começam com `WithK/` |
 | `%TEMP%\.net\WithK` | Cinco bibliotecas do .NET, cerca de 8 MB, que o programa extrai ao abrir e refaz se sumirem |
 
 ## Atualizar
@@ -32,7 +55,8 @@ Histórico e quarentena continuam, porque ficam fora do programa.
 ## Remover
 
 1. **Antes, abra o Histórico** e devolva ou exclua o que estiver na quarentena.
-2. Feche o WithK e apague o `WithK.exe`.
-3. Se quiser, apague também `%LOCALAPPDATA%\WithK` e `%TEMP%\.net\WithK`.
+2. Se guardou uma chave da IA, use **Remover chave** na página IA.
+3. Feche o WithK e apague o `WithK.exe`.
+4. Se quiser, apague também `%LOCALAPPDATA%\WithK` e `%TEMP%\.net\WithK`.
 
 Se você apagou o programa e esqueceu algo na quarentena, nada se perdeu: abra o WithK de novo e devolva pelo Histórico. **Não apague `%LOCALAPPDATA%\WithK` nem `.withk` enquanto houver arquivos guardados.** A primeira pasta tem os registros usados para devolvê-los, e a segunda tem os próprios arquivos.

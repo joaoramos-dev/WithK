@@ -5,8 +5,10 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Aplicação -->
+    <PackageVersion Include="Anthropic" Version="13.25.0" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageVersion Include="System.IO.Hashing" Version="10.0.16" />

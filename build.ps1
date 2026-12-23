@@ -86,6 +86,7 @@ if (-not $SkipTests) {
         New-Part 'arquivos' 'Infrastructure.Tests' 'Category!=Timing&FullyQualifiedName~.FileSystem.'
         New-Part 'infraestrutura' 'Infrastructure.Tests' 'Category!=Timing&FullyQualifiedName!~.FileSystem.&FullyQualifiedName!~.Cleanup.'
         New-Part 'application' 'Application.Tests' 'Category!=Timing'
+        New-Part 'ia' 'Assistant.Tests' 'Category!=Timing'
         New-Part 'domain' 'Domain.Tests' 'Category!=Timing'
         New-Part 'arquitetura' 'Architecture.Tests' 'Category!=Timing'
     )

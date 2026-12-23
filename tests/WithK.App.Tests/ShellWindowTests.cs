@@ -16,6 +16,7 @@ using WithK.App.Shell;
 using WithK.App.ViewModels;
 using WithK.App.Views;
 using WithK.Application.Abstractions;
+using WithK.Application.Assistant;
 using WithK.Domain.Cleanup;
 using WithK.Domain.Files;
 using WithK.Domain.Recommendations;
@@ -103,6 +104,56 @@ public class ShellWindowTests(UiFixture ui, Xunit.Abstractions.ITestOutputHelper
         shell.Selection.MarkGroupCommand.Execute(shell.Selection.Groups.First(g => g.HasItems));
         await UiFixture.Settle();
         window.Close();
+    });
+
+    [Fact]
+    public Task Assistant_page_and_question_load_in_every_state() => ui.Run(async () =>
+    {
+        var shell = new TestShell(settings: new AssistantSettings(true, AssistantService.Claude, "claude-opus-5-6", ""));
+        var window = shell.Open(1240, 800);
+        await GoTo(window, PageKey.Assistant);
+        Render(window, "40-ia-claude", 1, 1);
+        shell.Assistant.SaveKey("sk-teste");
+        shell.Assistant.Services.Single(s => s.Value == AssistantService.Ollama).IsSelected = true;
+        await shell.Assistant.FindModelsCommand.ExecuteAsync(null);
+        shell.Assistant.PickModelCommand.Execute(shell.Assistant.Models[1]);
+        await shell.Assistant.TestCommand.ExecuteAsync(null);
+        await UiFixture.Settle();
+        Render(window, "41-ia-ollama", 1, 1);
+        shell.Assistant.IsEnabled = false;
+        await UiFixture.Settle();
+        Render(window, "42-ia-desligada", 1, 1);
+
+        shell.Assistant.IsEnabled = true;
+        shell.Assistant.Services.Single(s => s.Value == AssistantService.Claude).IsSelected = true;
+        shell.Publish(await shell.System.CreateRunner().RunAsync(new ScanRequest([SyntheticSystem.Profile])));
+        await GoTo(window, PageKey.Results);
+        shell.Results.Selected = shell.Results.Items.First(i => i.Path.Contains("EditorAntigo", StringComparison.Ordinal));
+        await ShowQuestion("43-ia-perguntar");
+        await shell.Question.AskCommand.ExecuteAsync(null);
+        await ShowQuestion("44-ia-previa");
+        // O texto na tela é o que será enviado, inteiro.
+        Assert.Contains(UiFixture.Find<TextBox>(window), t => t.IsReadOnly && t.Text == shell.Question.PreviewText);
+        shell.Ai.Hold = new TaskCompletionSource();
+        var sending = shell.Question.SendCommand.ExecuteAsync(null);
+        await ShowQuestion("45-ia-esperando");
+        shell.Ai.Hold.SetResult();
+        await sending;
+        await ShowQuestion("46-ia-resposta");
+        shell.Ai.Failure = AssistantFailure.NoCredit;
+        await shell.Question.AskCommand.ExecuteAsync(null);
+        await ShowQuestion("47-ia-falha");
+        window.Close();
+
+        async Task ShowQuestion(string name)
+        {
+            await UiFixture.Settle();
+            var view = UiFixture.Find<QuestionView>(window).Single();
+            Assert.True(view.IsVisible);
+            view.BringIntoView();
+            await UiFixture.Settle();
+            Render(window, name, 1, 1);
+        }
     });
 
     [Fact]

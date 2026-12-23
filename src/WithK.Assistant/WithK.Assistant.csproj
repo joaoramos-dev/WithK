@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Única parte do WithK que usa a rede. Não conhece a seleção, a quarentena nem a remoção (HardeningTests). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- Necessário para o código gerado por LibraryImport (Gerenciador de Credenciais). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WithK.Application\WithK.Application.csproj" />
+    <PackageReference Include="Anthropic" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WithK.Assistant.Tests" />
+  </ItemGroup>
+
+</Project>

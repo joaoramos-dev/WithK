@@ -49,6 +49,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     private IReadOnlyList<ResultItemViewModel> _all = [];
     private ItemCategory? _category;
     private RecommendedAction? _action;
+    private bool _refreshing;
 
     [ObservableProperty]
     private string _search = "";
@@ -85,14 +86,16 @@ public sealed partial class ResultsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     private string _message = "";
 
-    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, RemovalViewModel removal, IFileRevealer revealer)
+    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, RemovalViewModel removal, IFileRevealer revealer, QuestionViewModel question)
         : base(PageKey.Results, "Resultados")
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(selection);
+        ArgumentNullException.ThrowIfNull(question);
         _session = session;
         _removal = removal;
         _revealer = revealer;
+        Question = question;
         Actions =
         [
             new(null, "Toda recomendação", ApplyAction, isSelected: true),
@@ -107,6 +110,9 @@ public sealed partial class ResultsViewModel : PageViewModel
     }
 
     public SelectionViewModel Selection { get; }
+
+    /// <summary>Pergunta à IA opcional sobre o item aberto. Nada daqui lê a resposta.</summary>
+    public QuestionViewModel Question { get; }
 
     public event EventHandler? SearchFocusRequested;
 
@@ -257,6 +263,8 @@ public sealed partial class ResultsViewModel : PageViewModel
     partial void OnSelectedChanged(ResultItemViewModel? value)
     {
         Message = "";
+        if (!_refreshing)
+            Question.Show(value);
         if (value is not null)
             ShowGroups = false;
     }
@@ -287,6 +295,7 @@ public sealed partial class ResultsViewModel : PageViewModel
             .. _session.Prepared.Categories.Select(c => new FilterOption<ItemCategory>(c, Formatting.Name(c), ApplyCategory)),
         ];
         Selected = null;
+        Question.Clear();
         Refresh();
         OnPropertyChanged(nameof(HasReport));
         OnPropertyChanged(nameof(EmptyTitle));
@@ -320,9 +329,12 @@ public sealed partial class ResultsViewModel : PageViewModel
             _ => filtered,
         };
         var selected = Selected;
+        _refreshing = true; // fechar e reabrir o mesmo item aqui não cancela a pergunta dele
         Items = IsUnfiltered ? _session.Prepared.Open : [.. ordered];
         // A lista visual limpa a seleção ao trocar de conteúdo; o item continua aberto se ainda aparece.
         Selected = selected is not null && Items.Contains(selected) ? selected : null;
+        _refreshing = false;
+        Question.Show(Selected);
         OnPropertyChanged(nameof(CountText));
         OnPropertyChanged(nameof(TotalText));
         OnPropertyChanged(nameof(IsEmpty));

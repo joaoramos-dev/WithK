@@ -1,0 +1,61 @@
+<UserControl x:Class="WithK.App.Views.QuestionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="{Binding IsVisible, Converter={StaticResource Visible}, FallbackValue=Collapsed}">
+    <StackPanel>
+        <TextBlock Text="Opinião da IA" Style="{StaticResource Label}" />
+
+        <!-- Pronto para perguntar -->
+        <StackPanel Visibility="{Binding IsReady, Converter={StaticResource Visible}}">
+            <TextBlock Text="Explica o que este item provavelmente é. Não muda a recomendação nem a seleção." Style="{StaticResource Text.Body}" />
+            <Button x:Name="AskButton" Style="{StaticResource Button.Secondary}" Content="Perguntar à IA" Command="{Binding AskCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <!-- Conferindo ou esperando -->
+        <DockPanel Visibility="{Binding IsBusy, Converter={StaticResource Visible}}">
+            <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Cancelar" Command="{Binding CancelCommand}" Margin="12,0,0,0" />
+            <TextBlock Text="{Binding BusyText, NotifyOnTargetUpdated=True}" Style="{StaticResource Text.Body}" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="Announce" />
+        </DockPanel>
+
+        <!-- Prévia do envio -->
+        <StackPanel Visibility="{Binding IsPreview, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding PreviewNotice, NotifyOnTargetUpdated=True}" Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Text}"
+                       AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="Announce" />
+            <TextBox Style="{StaticResource Field.ReadOnly}" Text="{Binding PreviewText, Mode=OneWay}" Height="190" Margin="0,8,0,0" AutomationProperties.Name="Texto que será enviado" />
+            <TextBlock Text="Os nomes do usuário e do computador foram trocados. Confira se o resto revela algo que você não quer enviar." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <WrapPanel Margin="0,10,0,0">
+                <Button x:Name="BackButton" Style="{StaticResource Button.Secondary}" Content="Não enviar" Command="{Binding CancelCommand}" Margin="0,0,8,0" />
+                <Button Style="{StaticResource Button.Primary}" Content="Enviar" Command="{Binding SendCommand}" />
+            </WrapPanel>
+        </StackPanel>
+
+        <!-- Falha -->
+        <StackPanel Visibility="{Binding IsFailed, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding FailureText, NotifyOnTargetUpdated=True}" Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Text}"
+                       AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="Announce" />
+            <Button x:Name="RetryButton" Style="{StaticResource Button.Secondary}" Content="Tentar de novo" Command="{Binding AskCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <!-- Resposta: só texto, sem links -->
+        <StackPanel Visibility="{Binding IsAnswered, Converter={StaticResource Visible}}">
+            <TextBlock Text="{Binding Current.Opinion.What, Mode=OneWay, NotifyOnTargetUpdated=True, FallbackValue=''}" Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Text}"
+                       AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="Announce" />
+            <TextBlock Text="Programa provável" Style="{StaticResource Text.Caption}" Margin="0,10,0,2" />
+            <TextBlock Text="{Binding Current.Opinion.Program, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Body}" />
+            <StackPanel Visibility="{Binding Current.Opinion.Checks.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}">
+                <TextBlock Text="O que ela sugere conferir" Style="{StaticResource Text.Caption}" Margin="0,10,0,2" />
+                <ItemsControl ItemsSource="{Binding Current.Opinion.Checks, FallbackValue={x:Null}}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="0,2" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <TextBlock Text="{Binding Current.CertaintyText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,10,0,0" />
+            <TextBlock Text="{Binding Current.SourceText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            <Button x:Name="AgainButton" Style="{StaticResource Button.Secondary}" Content="Perguntar de novo" Command="{Binding AskCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
