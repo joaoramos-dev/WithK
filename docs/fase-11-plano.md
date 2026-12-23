@@ -1,6 +1,6 @@
 # WithK — Fase 11: Testes, otimização e hardening
 
-Status: **aprovado em 22/12/2026**, com as duas opções recomendadas. Implementado em 23/12/2026; falta só rodar os testes de links simbólicos.
+Status: **aprovado em 22/12/2026**, com as duas opções recomendadas. Implementado em 23/12/2026, com todos os critérios cumpridos.
 
 ## Objetivo
 
@@ -129,7 +129,7 @@ Instalador, assinatura digital e atualização (Fase 12); qualquer função nova
 
 | Critério | Resultado | |
 |---|---|---|
-| Itens da seção 11 com teste | 17 de 17; os dois testes de link simbólico dependem do comando descrito abaixo | **Pendente** |
+| Itens da seção 11 com teste | 17 de 17; os de link simbólico rodaram como administrador, com o comando abaixo: 4 de 4 | Cumprido |
 | Encerramento à força (200) | 240, sem perda e sem registro falso (semente 410508093) | Cumprido |
 | Dados adulterados (10 mil) | 12 mil variações | Cumprido |
 | Sequências aleatórias (1.000) | 1.000, sem perda (semente 14197031) | Cumprido |
@@ -145,13 +145,19 @@ Cobertura por camada: Domain 98,8%, Application 97,8%, App 91,1%, Infrastructure
 
 ### Links simbólicos
 
-Criar esses links exige um privilégio que a conta comum não tem. O comando abaixo roda só os dois testes de link, com arquivos fictícios, em um PowerShell aberto como administrador. Nada muda no Windows.
+Criar esses links exige um privilégio que a conta comum não tem. O comando abaixo roda só os testes de link, com arquivos fictícios, em um PowerShell aberto como administrador. Nada muda no Windows.
 
 ```powershell
 $env:DOTNET_ROOT = 'E:\dotnet'; $env:DOTNET_CLI_HOME = 'E:\.devcache\dotnet-home'; & 'E:\dotnet\dotnet.exe' test 'E:\Projetos\WithK\tests\WithK.Infrastructure.Tests\bin\Debug\net10.0-windows\WithK.Infrastructure.Tests.dll' --filter 'FullyQualifiedName~symlink'
 ```
 
-**Resultado: ainda não executado.** Até lá, o caso está coberto só pelas junções de pasta.
+**Resultado em 23/12/2026: 4 aprovados, nenhum ignorado.** Com links simbólicos reais:
+
+- Link de pasta: o scanner não entra no destino.
+- Link de arquivo na análise: é listado e contado como link, com o tamanho dele e não o do destino, e não entra em nenhuma lista de candidatos.
+- Link de arquivo na remoção: `FileHolder` o recusa nos dois modos, para mover e para manter uma cópia. O link e o destino ficam intactos.
+
+Na primeira execução, o teste do link de arquivo falhou. O erro era do teste, que exigia que o link nem fosse listado; o código do WithK não mudou. O teste foi corrigido e separado em dois, porque a falha impedia a conferência da remoção. Sem o privilégio, esses testes aparecem como 3 ignorados; com o de 1 milhão de itens, são 4 ignorados por padrão, e não mais 3.
 
 ### Linhas sem teste nas classes que movem ou excluem
 
@@ -161,7 +167,7 @@ $env:DOTNET_ROOT = 'E:\dotnet'; $env:DOTNET_CLI_HOME = 'E:\.devcache\dotnet-home
 | `OperationRecovery` | 96,6% | Interrupção entre dois arquivos, link no lugar do arquivo guardado, mais de um nome alternativo ocupado e unidade que não responde. Em todos, o arquivo fica onde está. |
 | `QuarantineStore` | 97,7% | Falha do disco ao conferir a pasta. O resultado é recusar a quarentena. |
 | `QuarantinePurger` | 98,9% | Caminho estranho no registro e cópia que some entre a revisão e a exclusão. Nos dois, a cópia não conta como confirmada. |
-| `FileHolder` | 97,5% | Link simbólico (coberto pelo comando acima) e um motivo de recusa que essa etapa não produz. |
+| `FileHolder` | 97,5% | Link simbólico (testado pelo comando acima, fora desta medição) e um motivo de recusa que essa etapa não produz. |
 | `NativeFile` | 96,8% | Falhas internas do Windows, que não dá para provocar. Todas resultam em recusa. |
 | `OperationJournal` | 95,9% | Pasta de registros ilegível. O resultado é uma lista vazia. |
 | `DurableLines`, `QuarantineCatalog` | 100% | |

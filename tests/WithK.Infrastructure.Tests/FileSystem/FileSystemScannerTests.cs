@@ -90,19 +90,41 @@ public class FileSystemScannerTests(ITestOutputHelper output)
     }
 
     [SymlinkFact]
-    public async Task File_symlink_is_not_a_file_to_analyze_or_hold()
+    public async Task File_symlink_is_listed_as_a_link_and_never_a_candidate()
+    {
+        using var outside = new SandboxBuilder();
+        var target = outside.File("segredo.log", 60_000);
+        using var s = new SandboxBuilder();
+        s.File("normal.log", 60_000);
+        var link = File.CreateSymbolicLink(s.PathOf("sym.log"), target).FullName;
+
+        var snapshot = await new DiscoveryStage(new FileSystemScanner(), new FakeClock()).RunAsync(new ScanRequest([s.Root]));
+
+        // O link é contado, com o tamanho dele e não o do destino, mas nenhuma lista de candidatos o recebe.
+        Assert.Equal(2, snapshot.FileCount);
+        Assert.Equal(1, snapshot.ReparsePointFileCount);
+        Assert.Equal(60_000, snapshot.TotalBytes);
+        Assert.Equal(["normal.log"], snapshot.LargestFiles.Select(f => f.Name));
+        Assert.DoesNotContain(snapshot.Notable, f => f.FullPath == link);
+        Assert.DoesNotContain(snapshot.SizeGroups.SelectMany(g => g.Files), f => f.FullPath == link);
+    }
+
+    [SymlinkTheory]
+    [InlineData(HoldMode.Move)]
+    [InlineData(HoldMode.Keep)]
+    public void File_symlink_is_never_held_for_removal(HoldMode mode)
     {
         using var outside = new SandboxBuilder();
         var target = outside.File("segredo.txt", 60_000);
         using var s = new SandboxBuilder();
         var link = File.CreateSymbolicLink(s.PathOf("sym.txt"), target).FullName;
 
-        var events = await ScanAll(new ScanRequest([s.Root]));
-
-        Assert.Empty(Files(events));
         // Mesmo que um arquivo vire link depois da análise, a remoção não o prende nem alcança o destino.
-        var held = new Infrastructure.Cleanup.FileHolder().Hold(link, WithK.Application.Abstractions.HoldMode.Move);
+        var held = new Infrastructure.Cleanup.FileHolder().Hold(link, mode);
+
+        Assert.Null(held.File);
         Assert.Equal(WithK.Domain.Cleanup.RemovalRefusal.Link, held.Refusal);
+        Assert.Equal(target, new FileInfo(link).LinkTarget);
         Assert.Equal(60_000, new FileInfo(target).Length);
     }
 

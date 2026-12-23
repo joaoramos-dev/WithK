@@ -15,9 +15,21 @@ public sealed class PerfFactAttribute : FactAttribute
 /// <summary>Só roda se o processo puder criar links simbólicos (modo desenvolvedor ou administrador).</summary>
 public sealed class SymlinkFactAttribute : FactAttribute
 {
+    internal const string Reason = "Sem privilégio para criar links simbólicos (ative o modo desenvolvedor). Junctions cobrem o caso principal.";
+
     public SymlinkFactAttribute()
     {
         if (!SandboxBuilder.CanCreateSymlinks)
-            Skip = "Sem privilégio para criar links simbólicos (ative o modo desenvolvedor). Junctions cobrem o caso principal.";
+            Skip = Reason;
+    }
+}
+
+/// <inheritdoc cref="SymlinkFactAttribute"/>
+public sealed class SymlinkTheoryAttribute : TheoryAttribute
+{
+    public SymlinkTheoryAttribute()
+    {
+        if (!SandboxBuilder.CanCreateSymlinks)
+            Skip = SymlinkFactAttribute.Reason;
     }
 }
