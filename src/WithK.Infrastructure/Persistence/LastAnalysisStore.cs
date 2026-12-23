@@ -26,7 +26,7 @@ public sealed class LastAnalysisStore(IAppDataPaths paths) : ILastAnalysisStore
         try
         {
             using var stream = File.OpenRead(FilePath);
-            return JsonSerializer.Deserialize<Document>(stream, Options) is { Version: Version } document ? document.Summary : null;
+            return JsonSerializer.Deserialize<Document>(stream, Options) is { Version: Version } document && IsSound(document.Summary) ? document.Summary : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
@@ -42,6 +42,13 @@ public sealed class LastAnalysisStore(IAppDataPaths paths) : ILastAnalysisStore
         File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(new Document(Version, summary), Options));
         File.Move(temporary, FilePath, overwrite: true);
     }
+
+    /// <summary>Números que uma análise nunca produziria não são mostrados como se fossem medidos.</summary>
+    private static bool IsSound(AnalysisSummary s) =>
+        s is { FileCount: >= 0, TotalBytes: >= 0, HighBytes: >= 0, ModerateBytes: >= 0, LowBytes: >= 0, ProtectedItems: >= 0, RecoverableBytes: >= 0 }
+        && s.Elapsed >= TimeSpan.Zero
+        && s.Roots.All(r => !string.IsNullOrWhiteSpace(r))
+        && s.Categories.All(c => c is { Items: >= 0, RecoverableBytes: >= 0, ReviewBytes: >= 0 });
 
     private sealed record Document(int Version, AnalysisSummary Summary);
 }

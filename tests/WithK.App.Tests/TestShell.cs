@@ -56,16 +56,14 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
 
     public List<string> Revealed { get; } = [];
 
-    public void Publish(AnalysisReport report)
-    {
-        var items = ResultItemViewModel.CreateAll(report.Items);
-        Session.Publish(report, items, SafeGroupViewModel.CreateAll(items));
-    }
+    public void Publish(AnalysisReport report) => Session.Publish(report, PreparedItems.Create(report.Items));
+
+    public bool IsElevated { get; set; }
 
     /// <summary>Janela real, fora da área visível e sem tomar o foco de quem está usando o computador.</summary>
     public ShellWindow Open(double width = 1240, double height = 800)
     {
-        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, History, Removal, Purge))
+        var window = new ShellWindow(new ShellViewModel(Dashboard, Analysis, Results, History, Removal, Purge) { IsElevated = IsElevated })
         {
             WindowStartupLocation = global::System.Windows.WindowStartupLocation.Manual,
             Left = -20_000,

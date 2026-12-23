@@ -82,6 +82,14 @@ public sealed partial class FakeSystem : IFileHolder, IQuarantineStore, IOperati
         return new FakeLog(this, id);
     }
 
+    void IOperationJournal.Import(OperationRecord record)
+    {
+        using var log = ((IOperationJournal)this).Create(record.Id, record.StartedUtc);
+        foreach (var entry in record.Entries)
+            log.Write(entry);
+        log.Write(record.Status);
+    }
+
     IOperationLog IOperationJournal.Append(string id) => new FakeLog(this, id);
 
     IReadOnlyList<string> IOperationJournal.List()

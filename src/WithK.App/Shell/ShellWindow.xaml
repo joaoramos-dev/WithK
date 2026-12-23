@@ -84,6 +84,15 @@
         </Border>
 
         <!-- Conteúdo -->
-        <ContentControl x:Name="Page" Grid.Column="1" Content="{Binding Current, NotifyOnTargetUpdated=True}" Focusable="False" TargetUpdated="Page_TargetUpdated" />
+        <DockPanel Grid.Column="1">
+            <Border DockPanel.Dock="Top" Style="{StaticResource Notice}" Margin="28,16,28,0" Visibility="{Binding IsElevated, Mode=OneTime, Converter={StaticResource Visible}}">
+                <DockPanel>
+                    <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Alert}" Stroke="{StaticResource Brush.Warning}" Margin="0,1,10,0" VerticalAlignment="Top" />
+                    <TextBlock Style="{StaticResource Text.Body}" TextWrapping="Wrap"
+                               Text="O WithK está aberto como administrador. Ele não precisa disso, e assim um engano alcança mais arquivos. Feche e abra normalmente." />
+                </DockPanel>
+            </Border>
+            <ContentControl x:Name="Page" Content="{Binding Current, NotifyOnTargetUpdated=True}" Focusable="False" TargetUpdated="Page_TargetUpdated" />
+        </DockPanel>
     </Grid>
 </Window>

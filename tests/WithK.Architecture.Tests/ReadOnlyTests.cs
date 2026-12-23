@@ -25,7 +25,7 @@ public class ReadOnlyTests
         Assert.Empty(Calls(DomainAssembly.Reference));
         Assert.Empty(Calls(ApplicationAssembly.Reference));
         Assert.Empty(Calls(typeof(WithK.App.CompositionRoot).Assembly));
-        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle", "QuarantineStore: Delete"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
+        Assert.Equal(["FileLoggerProvider: Delete", "LastAnalysisStore: Move", "NativeFile: SetFileInformationByHandle", "OperationJournal: Move", "QuarantineStore: Delete"], Calls(typeof(WithK.Infrastructure.SystemClock).Assembly));
     }
 
     [Fact]

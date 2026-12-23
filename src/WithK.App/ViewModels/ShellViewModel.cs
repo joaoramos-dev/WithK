@@ -50,6 +50,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public string Version { get; } = "v" + (typeof(ShellViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0");
 
+    /// <summary>Aberto como administrador, um engano alcança mais arquivos. O WithK nunca pede isso.</summary>
+    public bool IsElevated { get; init; } = Environment.IsPrivilegedProcess;
+
     public PageViewModel PageOf(PageKey key) => _all.First(p => p.Key == key);
 
     [RelayCommand]

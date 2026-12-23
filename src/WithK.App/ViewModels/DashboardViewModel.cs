@@ -5,7 +5,6 @@ using WithK.App.Services;
 using WithK.Application.Abstractions;
 using WithK.Application.Analysis;
 using WithK.Domain.Classification;
-using WithK.Domain.Recommendations;
 
 namespace WithK.App.ViewModels;
 
@@ -19,7 +18,6 @@ public sealed record CategoryViewModel(ItemCategory Category, string Name, doubl
 /// <summary>Visão geral: unidades, espaço potencialmente recuperável e recomendações prioritárias da última análise.</summary>
 public sealed partial class DashboardViewModel : PageViewModel
 {
-    private const int PriorityCount = 6;
     private readonly AnalysisSession _session;
     private readonly ResultsViewModel _results;
     private readonly QuarantineViewModel _quarantine;
@@ -55,7 +53,7 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     public IReadOnlyList<CategoryViewModel> Categories { get; private set; } = [];
 
-    public IReadOnlyList<ResultItemViewModel> Priorities { get; private set; } = [];
+    public IReadOnlyList<ResultItemViewModel> Priorities => _session.Prepared.Priorities;
 
     public bool HasQuarantine => _quarantine.Contents.Bytes > 0;
 
@@ -128,8 +126,6 @@ public sealed partial class DashboardViewModel : PageViewModel
         NavigateTo(PageKey.Results);
     }
 
-    private IEnumerable<ResultItemViewModel> With(RecommendedAction action) => _session.Items.Where(i => i.Action == action);
-
     private void Load()
     {
         var used = (Summary?.Categories ?? []).Where(c => c.RecoverableBytes + c.ReviewBytes > 0).ToList();
@@ -138,8 +134,6 @@ public sealed partial class DashboardViewModel : PageViewModel
             c.Category, Formatting.Name(c.Category), c.RecoverableBytes, c.ReviewBytes, maximum,
             Formatting.Size(c.RecoverableBytes),
             c.ReviewBytes > 0 ? $"+ {Formatting.Size(c.ReviewBytes)} em baixa" : ""))];
-        // Os itens já vêm do maior para o menor.
-        Priorities = [.. With(RecommendedAction.CanGo).Concat(With(RecommendedAction.Review)).Take(PriorityCount)];
         OnPropertyChanged(string.Empty); // tudo depende do resumo
     }
 }

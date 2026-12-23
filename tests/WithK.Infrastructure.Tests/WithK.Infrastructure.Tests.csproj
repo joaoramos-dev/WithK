@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WithK.Infrastructure\WithK.Infrastructure.csproj" />
     <ProjectReference Include="..\WithK.TestKit\WithK.TestKit.csproj" />
+    <ProjectReference Include="..\WithK.CrashHost\WithK.CrashHost.csproj" />
   </ItemGroup>
 
 </Project>

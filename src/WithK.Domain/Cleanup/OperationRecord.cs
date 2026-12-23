@@ -56,6 +56,16 @@ public sealed record OperationEntry(
     IReadOnlyList<string>? Copies = null,
     string? RestoredTo = null)
 {
+    /// <summary>
+    /// Falso se o registro lido do disco está danificado a ponto de não servir. A entrada é ignorada e o arquivo dela, se
+    /// existir, aparece como desconhecido. Uma origem estranha não invalida a entrada: é recusada na hora de devolver.
+    /// </summary>
+    public bool IsSound => Item is not null && Source is not null && Stamp.Length is >= 0 and < MaxLength
+        && (Quarantine is null || PathSafety.Problem(Quarantine) is null);
+
+    /// <summary>Bem acima do maior arquivo do NTFS; impede que um número absurdo estoure as somas.</summary>
+    private const long MaxLength = 1L << 53;
+
     /// <summary>Pode haver um arquivo na quarentena para devolver.</summary>
     public bool CanRestore => Quarantine is not null && State is (EntryState.Moved or EntryState.Unconfirmed);
 }

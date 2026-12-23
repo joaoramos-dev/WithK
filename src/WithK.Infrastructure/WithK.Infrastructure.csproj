@@ -14,10 +14,14 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="WithK.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="WithK.CrashHost" />
   </ItemGroup>
 
-  <!-- Catálogo de aplicações: acompanha o app e os projetos que o referenciam. -->
+  <!--
+    Catálogo de aplicações, dentro do próprio programa. Como arquivo solto ao lado dele, qualquer um com acesso à pasta
+    poderia acrescentar uma regra que libera uma pasta a mais.
+  -->
   <ItemGroup>
-    <None Include="..\..\rules\apps\*.json" Link="rules\apps\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\rules\apps\*.json" LogicalName="rules/apps/%(Filename)%(Extension)" Link="rules\apps\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

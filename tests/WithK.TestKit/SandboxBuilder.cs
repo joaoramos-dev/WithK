@@ -20,6 +20,27 @@ public sealed class SandboxBuilder : IDisposable
         Directory.CreateDirectory(Root);
     }
 
+    private SandboxBuilder(string root)
+    {
+        Now = FakeClock.DefaultStart;
+        Root = root;
+    }
+
+    /// <summary>
+    /// Usa uma pasta de teste que outro processo criou. Null para qualquer pasta que não seja uma delas: precisa existir,
+    /// ficar em <c>sandbox</c> ao lado do programa, ter o nome gerado aqui e não ser um link.
+    /// </summary>
+    public static SandboxBuilder? Attach(string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        var full = Path.GetFullPath(root);
+        var name = Path.GetFileName(full);
+        return string.Equals(Path.GetDirectoryName(full), Path.Combine(AppContext.BaseDirectory, "sandbox"), StringComparison.OrdinalIgnoreCase)
+            && name.Length == 10 && name.All(char.IsAsciiHexDigitLower)
+            && Directory.Exists(full) && (System.IO.File.GetAttributes(full) & FileAttributes.ReparsePoint) == 0
+            ? new SandboxBuilder(full) : null;
+    }
+
     /// <summary>Verdadeiro se o processo pode criar links simbólicos (modo desenvolvedor ou administrador).</summary>
     public static bool CanCreateSymlinks => SymlinkSupport.Value;
 

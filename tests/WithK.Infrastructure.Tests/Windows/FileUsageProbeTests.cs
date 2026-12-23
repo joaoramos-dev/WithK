@@ -15,10 +15,18 @@ public class FileUsageProbeTests
     {
         using var s = new SandboxBuilder();
         var path = s.File("a.bin");
-        Assert.Equal(FileUsage.Free, _probe.Check(path));
+        Assert.Equal(FileUsage.Free, Settled(path));
         using (new FileStream(path, FileMode.Open, FileAccess.Read, share))
             Assert.Equal(FileUsage.InUse, _probe.Check(path));
-        Assert.Equal(FileUsage.Free, _probe.Check(path));
+        Assert.Equal(FileUsage.Free, Settled(path));
+    }
+
+    /// <summary>O antivírus abre por instantes um arquivo recém-criado, e a consulta o vê, com razão. Só vale o que continua aberto.</summary>
+    private FileUsage Settled(string path)
+    {
+        for (var i = 0; i < 20 && _probe.Check(path) == FileUsage.InUse; i++)
+            Thread.Sleep(100);
+        return _probe.Check(path);
     }
 
     [Fact]

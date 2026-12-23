@@ -14,14 +14,18 @@ public sealed class QuarantineCatalog(IOperationJournal journal, IQuarantineStor
     private static readonly int Parallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 8);
 
     /// <summary>Só lê. Operações em aberto (outra janela do WithK, por exemplo) ficam de fora dos itens.</summary>
-    public Task<QuarantineContents> LoadAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
+    public Task<QuarantineContents> LoadAsync(CancellationToken cancellationToken = default) => Task.Run(async () =>
     {
+        // Ler os registros e percorrer as pastas são esperas independentes: cada uma leva quase metade do tempo.
+        var fixedDrives = drives.FixedDrives().Select(d => d.Root).ToList();
+        var listing = Task.Run(() => fixedDrives.ToDictionary(r => r, quarantine.List, StringComparer.OrdinalIgnoreCase), cancellationToken);
         var ids = journal.List();
         var records = ids.AsParallel().AsOrdered().WithDegreeOfParallelism(Parallelism).WithCancellation(cancellationToken)
             .Select(journal.Load).OfType<OperationRecord>().ToList();
         var known = ids.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var roots = drives.FixedDrives().Select(d => d.Root)
+        var listed = await listing.ConfigureAwait(false);
+        var roots = fixedDrives
             .Concat(records.SelectMany(r => r.Entries).Where(e => e.CanRestore).Select(e => Path.GetPathRoot(e.Quarantine!)!))
             .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
         var unavailable = new List<string>();
@@ -31,7 +35,7 @@ public sealed class QuarantineCatalog(IOperationJournal journal, IQuarantineStor
         foreach (var root in roots)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (quarantine.List(root) is not { } folders)
+            if ((listed.TryGetValue(root, out var early) ? early : quarantine.List(root)) is not { } folders)
             {
                 unavailable.Add(root);
                 continue;
@@ -39,6 +43,7 @@ public sealed class QuarantineCatalog(IOperationJournal journal, IQuarantineStor
             foreach (var folder in folders)
             {
                 found.Add((root, folder));
+                files.EnsureCapacity(files.Count + folder.Files.Count);
                 foreach (var (path, length) in folder.Files)
                     files[path] = length;
                 if (folder.Files.Count > 0 && !known.Contains(folder.OperationId))
@@ -53,7 +58,7 @@ public sealed class QuarantineCatalog(IOperationJournal journal, IQuarantineStor
         foreach (var record in records)
         {
             // Arquivos de uma operação em aberto não são desconhecidos, mas também não podem ser tocados.
-            var guarded = record.Entries.Where(e => (e.CanRestore || (record.NeedsReconciliation && e.Quarantine is not null)) && files.Remove(e.Quarantine!)).ToHashSet();
+            var guarded = record.Entries.Where(e => (e.CanRestore || (record.NeedsReconciliation && e.Quarantine is not null)) && files.Remove(e.Quarantine!)).ToHashSet<OperationEntry>(ReferenceEqualityComparer.Instance); // o hash do conteúdo leria todos os textos
             if (record.NeedsReconciliation)
                 continue;
             missing += record.Entries.Count(e => e.CanRestore && !guarded.Contains(e) && !unavailable.Contains(Path.GetPathRoot(e.Quarantine!)!, StringComparer.OrdinalIgnoreCase));
@@ -74,10 +79,7 @@ public sealed class QuarantineCatalog(IOperationJournal journal, IQuarantineStor
         var found = drives.FixedDrives().SelectMany(d => (quarantine.List(d.Root) ?? []).Select(f => (d.Root, f)));
         if (journal.List().Contains(operationId, StringComparer.OrdinalIgnoreCase) || Rebuild(operationId, found) is not { } rebuilt)
             throw new InvalidOperationException("O registro da operação não pôde ser lido.");
-        using var log = journal.Create(rebuilt.Id, rebuilt.StartedUtc);
-        foreach (var entry in rebuilt.Entries)
-            log.Write(entry);
-        log.Write(rebuilt.Status);
+        journal.Import(rebuilt);
         return rebuilt;
     }
 

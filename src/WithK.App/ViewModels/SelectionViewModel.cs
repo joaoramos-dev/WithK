@@ -166,9 +166,7 @@ public sealed partial class SelectionViewModel : ObservableObject
         _selection = null;
         _marked.Clear();
         Message = "";
-        Action<ResultItemViewModel> toggle = Toggle; // um só delegate para todos os itens
-        foreach (var item in _session.Items)
-            item.MarkRequested = toggle;
+        _session.Prepared.Marks.Handler = Toggle;
         OnPropertyChanged(nameof(Groups));
         Notify();
     }

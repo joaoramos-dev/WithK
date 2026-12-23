@@ -109,7 +109,7 @@ public sealed class QuarantineStore : IQuarantineStore
     {
         try
         {
-            return [.. DurableLines.Read<OperationEntry>(Path.Join(FolderOf(volumeRoot, operationId), Manifest))];
+            return [.. DurableLines.Read<OperationEntry>(Path.Join(FolderOf(volumeRoot, operationId), Manifest)).Where(e => e.IsSound)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

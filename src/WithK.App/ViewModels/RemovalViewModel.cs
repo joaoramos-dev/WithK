@@ -355,13 +355,12 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         var touched = record.Entries.Where(e => e.State is EntryState.Moved or EntryState.Unconfirmed).Select(e => e.Item).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (touched.Count == 0 || _session.Report is not { } report)
             return;
-        var (updated, items, groups) = await Task.Run(() =>
+        var (updated, items) = await Task.Run(() =>
         {
             var left = report.Without(touched);
-            var all = ResultItemViewModel.CreateAll(left.Items);
-            return (left, all, SafeGroupViewModel.CreateAll(all));
+            return (left, PreparedItems.Create(left.Items));
         });
-        _session.Publish(updated, items, groups);
+        _session.Publish(updated, items);
         try
         {
             await Task.Run(() => _store.Save(updated.Summary));

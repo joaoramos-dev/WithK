@@ -124,6 +124,7 @@ public sealed class QuarantineCatalogTests(ITestOutputHelper output) : RemovalTe
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public async Task Hundred_thousand_files_in_fifty_operations_open_quickly()
     {
         const int Operations = 50, Files = 2000;

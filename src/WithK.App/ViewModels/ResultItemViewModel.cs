@@ -11,18 +11,20 @@ namespace WithK.App.ViewModels;
 public sealed partial class ResultItemViewModel : ObservableObject
 {
     private readonly Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>> _copies;
+    private readonly MarkRequests? _marks;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AccessibleName), nameof(IsChecked))]
     private bool _isMarked;
 
-    public ResultItemViewModel(ClassifiedItem item, Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>>? copies = null)
+    internal ResultItemViewModel(ClassifiedItem item, Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>>? copies = null, MarkRequests? marks = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         Item = item;
         Confidence = item.Confidence;
         Action = RecommendationEngine.ActionFor(item);
         _copies = copies ?? (_ => []);
+        _marks = marks;
     }
 
     public ClassifiedItem Item { get; }
@@ -59,11 +61,9 @@ public sealed partial class ResultItemViewModel : ObservableObject
         set
         {
             if (value != IsMarked)
-                MarkRequested?.Invoke(this);
+                _marks?.Handler?.Invoke(this);
         }
     }
-
-    internal Action<ResultItemViewModel>? MarkRequested { get; set; }
 
     public string MarkName => "Marcar " + Name;
 
@@ -135,14 +135,14 @@ public sealed partial class ResultItemViewModel : ObservableObject
     }
 
     /// <summary>Itens de uma análise, do maior para o menor, ligados às cópias de cada duplicado. Pode rodar fora do thread da interface.</summary>
-    public static IReadOnlyList<ResultItemViewModel> CreateAll(IReadOnlyList<ClassifiedItem> items)
+    internal static IReadOnlyList<ResultItemViewModel> CreateAll(IReadOnlyList<ClassifiedItem> items, MarkRequests? marks = null)
     {
         ArgumentNullException.ThrowIfNull(items);
         var all = new List<ResultItemViewModel>(items.Count);
         Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>> copies = item => item.Item.DuplicateGroup is { } group
             ? [.. all.Where(i => i.Item.DuplicateGroup == group)]
             : [];
-        all.AddRange(items.OrderByDescending(i => i.Facts.SizeBytes).Select(i => new ResultItemViewModel(i, copies)));
+        all.AddRange(items.OrderByDescending(i => i.Facts.SizeBytes).Select(i => new ResultItemViewModel(i, copies, marks)));
         return all;
     }
 }

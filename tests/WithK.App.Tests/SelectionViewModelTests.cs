@@ -140,6 +140,7 @@ public class SelectionViewModelTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void Marking_is_immediate_with_fifty_thousand_items()
     {
         var report = SampleReport.WithItems(50_000);

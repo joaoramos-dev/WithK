@@ -16,7 +16,8 @@ namespace WithK.App;
 /// <summary>Único ponto onde a UI conhece a camada de infraestrutura.</summary>
 public static class CompositionRoot
 {
-    public static ServiceProvider Build()
+    /// <param name="customize">Troca serviços depois dos padrões. Só os testes usam, para não tocar nos dados reais do WithK.</param>
+    public static ServiceProvider Build(Action<IServiceCollection>? customize = null)
     {
         var services = new ServiceCollection();
         services.AddWithKInfrastructure();
@@ -47,6 +48,7 @@ public static class CompositionRoot
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<ShellWindow>();
 
+        customize?.Invoke(services);
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         provider.GetRequiredService<IAppDataPaths>().EnsureCreated();
         return provider;

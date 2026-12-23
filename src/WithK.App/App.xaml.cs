@@ -65,7 +65,7 @@ public partial class App : System.Windows.Application
         if (_logger != null)
             AppLog.UiException(_logger, e.Exception);
         MessageBox.Show(
-            "Ocorreu um erro inesperado.\n\n" + e.Exception.Message + "\n\nArquivos só saem do lugar ou são excluídos depois da sua confirmação, e cada operação fica registrada em Histórico.",
+            "Ocorreu um erro inesperado. Os detalhes estão no registro de diagnóstico, em %LOCALAPPDATA%\\WithK\\logs.\n\nArquivos só saem do lugar ou são excluídos depois da sua confirmação, e cada operação fica registrada em Histórico.",
             "WithK", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }

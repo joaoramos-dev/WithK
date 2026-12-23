@@ -140,7 +140,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         }
     }
 
-    public string ProtectedText => $"Mostrar protegidos e em uso ({Formatting.Count(_all.Count(i => i.IsBlocked))})";
+    public string ProtectedText => $"Mostrar protegidos e em uso ({Formatting.Count(_all.Count - _session.Prepared.Open.Count)})";
 
     public string OnlyMarkedText => OnlyMarked ? "Ver todos" : "Ver marcados";
 
@@ -281,7 +281,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         Categories =
         [
             new(null, "Tudo", ApplyCategory, isSelected: true),
-            .. _all.GroupBy(i => i.Item.Category).OrderBy(g => g.Key).Select(g => new FilterOption<ItemCategory>(g.Key, Formatting.Name(g.Key), ApplyCategory)),
+            .. _session.Prepared.Categories.Select(c => new FilterOption<ItemCategory>(c, Formatting.Name(c), ApplyCategory)),
         ];
         Selected = null;
         Refresh();
@@ -298,6 +298,9 @@ public sealed partial class ResultsViewModel : PageViewModel
             && (_action is null || i.Action == _action)
             && i.Path.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Nenhum filtro e a ordem original: a lista já vem pronta da análise.</summary>
+    private bool IsUnfiltered => !OnlyMarked && !ShowProtected && _category is null && _action is null && Sort == ResultSort.Size && Descending && string.IsNullOrWhiteSpace(Search);
+
     private void Refresh()
     {
         var filtered = _all.Where(Matches);
@@ -312,7 +315,7 @@ public sealed partial class ResultsViewModel : PageViewModel
             _ => filtered,
         };
         var selected = Selected;
-        Items = [.. ordered];
+        Items = IsUnfiltered ? _session.Prepared.Open : [.. ordered];
         // A lista visual limpa a seleção ao trocar de conteúdo; o item continua aberto se ainda aparece.
         Selected = selected is not null && Items.Contains(selected) ? selected : null;
         OnPropertyChanged(nameof(CountText));

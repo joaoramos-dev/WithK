@@ -89,6 +89,23 @@ public class FileSystemScannerTests(ITestOutputHelper output)
         Assert.Equal(ScanIssueKind.LinkNotFollowed, Assert.Single(Issues(events)).Kind);
     }
 
+    [SymlinkFact]
+    public async Task File_symlink_is_not_a_file_to_analyze_or_hold()
+    {
+        using var outside = new SandboxBuilder();
+        var target = outside.File("segredo.txt", 60_000);
+        using var s = new SandboxBuilder();
+        var link = File.CreateSymbolicLink(s.PathOf("sym.txt"), target).FullName;
+
+        var events = await ScanAll(new ScanRequest([s.Root]));
+
+        Assert.Empty(Files(events));
+        // Mesmo que um arquivo vire link depois da análise, a remoção não o prende nem alcança o destino.
+        var held = new Infrastructure.Cleanup.FileHolder().Hold(link, WithK.Application.Abstractions.HoldMode.Move);
+        Assert.Equal(WithK.Domain.Cleanup.RemovalRefusal.Link, held.Refusal);
+        Assert.Equal(60_000, new FileInfo(target).Length);
+    }
+
     [Fact]
     public async Task Root_that_is_a_junction_is_not_entered()
     {

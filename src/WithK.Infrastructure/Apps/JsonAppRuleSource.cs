@@ -6,7 +6,7 @@ using WithK.Domain.Apps;
 namespace WithK.Infrastructure.Apps;
 
 /// <summary>
-/// Lê o catálogo de <c>rules/apps/*.json</c>, distribuído junto com o app. Campos desconhecidos são recusados,
+/// Lê o catálogo de <c>rules/apps/*.json</c>, que fica dentro do próprio programa. Campos desconhecidos são recusados,
 /// para um erro de digitação (ex.: "neverTuch") não virar uma regra sem proteção.
 /// </summary>
 public sealed class JsonAppRuleSource : IAppRuleSource
@@ -18,14 +18,17 @@ public sealed class JsonAppRuleSource : IAppRuleSource
         AllowDuplicateProperties = false,
     };
 
-    private readonly string _directory;
+    private const string Prefix = "rules/apps/";
+
+    /// <summary>Null para o catálogo embutido.</summary>
+    private readonly string? _directory;
 
     public JsonAppRuleSource()
-        : this(Path.Join(AppContext.BaseDirectory, "rules", "apps"))
     {
     }
 
-    public JsonAppRuleSource(string directory)
+    /// <summary>Lê de uma pasta. Só os testes usam.</summary>
+    internal JsonAppRuleSource(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         _directory = directory;
@@ -35,28 +38,31 @@ public sealed class JsonAppRuleSource : IAppRuleSource
     {
         var definitions = new List<AppRuleDefinition>();
         var unreadable = new List<RejectedAppRule>();
-        string[] files;
+        List<(string Name, Func<Stream> Open)> files;
         try
         {
-            files = Directory.GetFiles(_directory, "*.json");
+            files = _directory is null
+                ? [.. typeof(JsonAppRuleSource).Assembly.GetManifestResourceNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal))
+                    .Select(n => (n[Prefix.Length..], (Func<Stream>)(() => typeof(JsonAppRuleSource).Assembly.GetManifestResourceStream(n)!)))]
+                : [.. Directory.GetFiles(_directory, "*.json").Select(f => (Path.GetFileName(f), (Func<Stream>)(() => File.OpenRead(f))))];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new AppRuleCatalog([], [new RejectedAppRule("", _directory, [ex.Message])]);
+            return new AppRuleCatalog([], [new RejectedAppRule("", _directory ?? "", [ex.Message])]);
         }
 
-        foreach (var file in files.Order(StringComparer.OrdinalIgnoreCase))
+        foreach (var (name, open) in files.OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
         {
-            var name = Path.GetFileName(file);
             try
             {
-                var dto = JsonSerializer.Deserialize<RuleDto>(File.ReadAllText(file), Options)
+                using var stream = open();
+                var dto = JsonSerializer.Deserialize<RuleDto>(stream, Options)
                     ?? throw new JsonException("Arquivo vazio.");
                 definitions.Add(dto.ToDefinition(name));
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
-                unreadable.Add(new RejectedAppRule(Path.GetFileNameWithoutExtension(file), name, [ex.Message]));
+                unreadable.Add(new RejectedAppRule(Path.GetFileNameWithoutExtension(name), name, [ex.Message]));
             }
         }
 

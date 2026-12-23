@@ -26,7 +26,7 @@ namespace WithK.App.Tests;
 
 /// <summary>Telas reais. O fixture falha em qualquer erro de binding.</summary>
 [Collection("ui")]
-public class ShellWindowTests(UiFixture ui)
+public class ShellWindowTests(UiFixture ui, Xunit.Abstractions.ITestOutputHelper output)
 {
     private static readonly string[] RemovalWords = ["excluir", "remover", "limpar", "apagar", "lixeira", "quarentena"];
 
@@ -38,6 +38,17 @@ public class ShellWindowTests(UiFixture ui)
         shell.NavigateCommand.Execute(shell.PageOf(key));
         await UiFixture.Settle();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Opened_as_administrator_says_so(bool elevated) => ui.Run(async () =>
+    {
+        var window = new TestShell { IsElevated = elevated }.Open(900, 560);
+        await UiFixture.Settle();
+        Assert.Equal(elevated ? 1 : 0, UiFixture.Find<TextBlock>(window).Count(t => t.Text.Contains("administrador", StringComparison.Ordinal)));
+        window.Close();
+    });
 
     [Fact]
     public Task Every_page_loads_empty_and_with_data() => ui.Run(async () =>
@@ -181,6 +192,7 @@ public class ShellWindowTests(UiFixture ui)
     });
 
     [Fact]
+    [Trait("Category", "Timing")]
     public Task Large_quarantine_is_virtualized_and_marks_at_once() => ui.Run(async () =>
     {
         var shell = await WithQuarantine(10_000);
@@ -422,6 +434,7 @@ public class ShellWindowTests(UiFixture ui)
     /// de 100 ms; no relógio, que também inclui a espera por processador quando a máquina está ocupada, vale para 99%.
     /// </summary>
     [Fact]
+    [Trait("Category", "Timing")]
     public async Task Interface_answers_within_100_ms_during_an_analysis()
     {
         var system = FakeSystem.Typical();
@@ -467,6 +480,7 @@ public class ShellWindowTests(UiFixture ui)
             window.Close();
         });
 
+        output.WriteLine($"TEMPO maior trabalho {work:0.0} ms; maior espera {waits.Max():0.0} ms; {waits.Count} amostras");
         Assert.True(waits.Count > 100, $"{waits.Count} amostras");
         Assert.True(work < 100, $"{work:0} ms de trabalho");
         waits.Sort();

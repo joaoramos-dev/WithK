@@ -13,6 +13,12 @@ public interface IOperationJournal
 
     IOperationLog Create(string id, DateTimeOffset startedUtc);
 
+    /// <summary>
+    /// Grava de uma vez um registro reconstruído. Ou ele existe inteiro, ou não existe: pela metade, os arquivos que
+    /// faltassem nele deixariam de poder ser devolvidos.
+    /// </summary>
+    void Import(OperationRecord record);
+
     /// <summary>Continua o registro de uma operação existente.</summary>
     IOperationLog Append(string id);
 

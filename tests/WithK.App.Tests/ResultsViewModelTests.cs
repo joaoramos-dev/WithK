@@ -163,6 +163,7 @@ public class ResultsViewModelTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void Ten_thousand_items_filter_and_sort_within_100_ms()
     {
         var shell = new TestShell();

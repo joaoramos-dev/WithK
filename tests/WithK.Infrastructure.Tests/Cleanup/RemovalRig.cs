@@ -21,7 +21,7 @@ using WithK.TestKit;
 namespace WithK.Infrastructure.Tests.Cleanup;
 
 /// <summary>Simula o encerramento do processo: nenhuma camada trata esta exceção.</summary>
-public sealed class CrashException : Exception;
+internal sealed class CrashException : Exception;
 
 /// <summary>
 /// Análise e remoção com os componentes reais, dentro de uma pasta de teste. A quarentena também fica nela, e só o
@@ -33,8 +33,9 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
     private readonly FileSystemScanner _scanner = new();
     private readonly FakeSystem _fake = new();
 
-    public RemovalRig()
+    public RemovalRig(SandboxBuilder? box = null)
     {
+        Box = box ?? new SandboxBuilder();
         Root = Box.Dir("disco");
         Computer = new SystemSnapshot
         {
@@ -52,7 +53,7 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
         Journal = new OperationJournal(new AppDataPaths(Box.PathOf("dados")));
     }
 
-    public SandboxBuilder Box { get; } = new();
+    public SandboxBuilder Box { get; }
 
     public string Root { get; }
 
@@ -76,6 +77,24 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
     /// <summary>Antes de gravar uma entrada no registro.</summary>
     public Action<OperationEntry>? OnWrite { get; set; }
 
+    /// <summary>Antes de criar o registro de uma operação.</summary>
+    public Action? OnCreateLog { get; set; }
+
+    /// <summary>Antes de gravar o fim de uma operação.</summary>
+    public Action? OnStatus { get; set; }
+
+    /// <summary>Antes de ler o conteúdo de um arquivo preso.</summary>
+    public Action<string>? OnHash { get; set; }
+
+    /// <summary>Troca a resposta do Windows depois de renomear.</summary>
+    public Func<RemovalRefusal?, RemovalRefusal?>? AfterMove { get; set; }
+
+    /// <summary>
+    /// A análise não pergunta ao Windows quem usa cada arquivo, o que leva dezenas de milissegundos por arquivo. Só para
+    /// testes com milhares de análises que não tratam disso; a remoção continua conferindo ao prender o arquivo.
+    /// </summary>
+    public bool SkipUsage { get; init; }
+
     public AnalysisReport Report { get; private set; } = null!;
 
     public string Quarantine => Box.PathOf(@".withk\quarantine");
@@ -93,7 +112,7 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
         var volumes = new VolumeInfoProvider();
         var runner = new AnalysisRunner(
             Context, new DiscoveryStage(_scanner, Clock), new FingerprintStage(new FileIdentityReader(), new ContentHasher(), volumes),
-            new CacheMeasureStage(_scanner), new ClassificationStage(volumes, new SettledUsage(), Clock), Clock);
+            new CacheMeasureStage(_scanner), new ClassificationStage(volumes, SkipUsage ? new NeverInUse() : new SettledUsage(), Clock), Clock);
         return Report = await runner.RunAsync(new ScanRequest([Root], exclusions: [.. exclusions.Select(PathOf)]));
     }
 
@@ -104,9 +123,11 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
     public Task<RemovalPlan> PlanAsync(AnalysisReport report, params ClassifiedItem[] items) =>
         new RemovalPlanner(Context, _scanner, Hooked, new FileIdentityReader(), new VolumeInfoProvider(), Store, Clock).PlanAsync(report, items);
 
+    public Task<OperationRecord> ExecuteAsync(RemovalApproval approval, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
+        new RemovalExecutor(Context, Hooked, Store, Hooked, Clock).ExecuteAsync(approval, progress, ct);
+
     public Task<OperationRecord> ExecuteAsync(RemovalPlan plan, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
-        new RemovalExecutor(Context, Hooked, Store, Hooked, Clock)
-            .ExecuteAsync(RemovalApproval.Grant(plan, lowConfidenceAccepted: true, Clock.UtcNow) ?? throw new InvalidOperationException("Nada a mover: " + string.Join(", ", plan.Refused.Select(r => $"{r.Item.Path} {r.Reason} (uso {r.Item.Facts.Usage}, regra {r.Item.Facts.Verdict.RuleId})"))), progress, ct);
+        ExecuteAsync(RemovalApproval.Grant(plan, lowConfidenceAccepted: true, Clock.UtcNow) ?? throw new InvalidOperationException("Nada a mover: " + string.Join(", ", plan.Refused.Select(r => $"{r.Item.Path} {r.Reason} (uso {r.Item.Facts.Usage}, regra {r.Item.Facts.Verdict.RuleId})"))), progress, ct);
 
     public async Task<OperationRecord> RemoveAsync(params string[] items) => await ExecuteAsync(await PlanAsync(items));
 
@@ -117,6 +138,12 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
     public QuarantinePurger Purger => new(Hooked, new FileIdentityReader(), Store, Hooked, Catalog, this, Clock);
 
     public async Task<PurgePlan> PurgePlanAsync() => await Purger.PlanAsync((await Catalog.LoadAsync()).Items);
+
+    public Task<PurgePlan> PurgePlanWithoutHooksAsync()
+    {
+        OnHash = null;
+        return PurgePlanAsync();
+    }
 
     public Task<PurgeResult> PurgeAsync(PurgePlan plan, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
         Purger.ExecuteAsync(PurgeApproval.Grant(plan, permanentAccepted: true, lastCopiesAccepted: true, Clock.UtcNow) ?? throw new InvalidOperationException("Nada a apagar: " + string.Join(", ", plan.Refused.Select(r => $"{r.Source} {r.Reason}"))), progress, ct);
@@ -163,6 +190,11 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
         }
     }
 
+    private sealed class NeverInUse : IFileUsageProbe
+    {
+        public FileUsage Check(string path) => FileUsage.Free;
+    }
+
     private sealed class Hooks(RemovalRig rig) : IFileHolder, IOperationJournal
     {
         public HoldResult Hold(string path, HoldMode mode)
@@ -174,7 +206,18 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
 
         public IDisposable? TryLock() => rig.Journal.TryLock();
 
-        public IOperationLog Create(string id, DateTimeOffset startedUtc) => new Log(rig, rig.Journal.Create(id, startedUtc));
+        public IOperationLog Create(string id, DateTimeOffset startedUtc)
+        {
+            rig.OnCreateLog?.Invoke();
+            return new Log(rig, rig.Journal.Create(id, startedUtc));
+        }
+
+        public void Import(OperationRecord record)
+        {
+            foreach (var entry in record.Entries)
+                rig.OnWrite?.Invoke(entry);
+            rig.Journal.Import(record);
+        }
 
         public IOperationLog Append(string id) => new Log(rig, rig.Journal.Append(id));
 
@@ -191,7 +234,11 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
             inner.Write(entry);
         }
 
-        public void Write(OperationStatus status) => inner.Write(status);
+        public void Write(OperationStatus status)
+        {
+            rig.OnStatus?.Invoke();
+            inner.Write(status);
+        }
 
         public void Dispose() => inner.Dispose();
     }
@@ -206,12 +253,17 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
 
         public FileAttributes Attributes => inner.Attributes;
 
-        public ContentHash ComputeHash(IProgress<long>? bytesRead, CancellationToken cancellationToken) => inner.ComputeHash(bytesRead, cancellationToken);
+        public ContentHash ComputeHash(IProgress<long>? bytesRead, CancellationToken cancellationToken)
+        {
+            rig.OnHash?.Invoke(inner.FinalPath);
+            return inner.ComputeHash(bytesRead, cancellationToken);
+        }
 
         public RemovalRefusal? MoveTo(string destination)
         {
             rig.OnMove?.Invoke(destination);
-            return inner.MoveTo(destination);
+            var result = inner.MoveTo(destination);
+            return rig.AfterMove is { } change ? change(result) : result;
         }
 
         public RemovalRefusal? Delete()
