@@ -58,7 +58,20 @@ public sealed record ItemFacts
     /// <summary>Regra do próprio Windows para %TEMP%, e não cache de aplicação.</summary>
     public bool IsTemporaryArea { get; init; }
 
+    /// <summary>Perfil descartável de navegador em %TEMP%, com o uso por processos abertos conferido.</summary>
+    public bool IsThrowawayProfile { get; init; }
+
+    /// <summary>Despejos de falhas de uma aplicação, por regra do catálogo.</summary>
+    public bool IsDiagnostics { get; init; }
+
+    /// <summary>A regra limita a confiança a moderada.</summary>
+    public bool IsReviewFirst { get; init; }
+
+    /// <summary>A aplicação dona está aberta, ou um programa aberto declara usar a pasta.</summary>
     public bool OwnerRunning { get; init; }
+
+    /// <summary>Um programa aberto declara usar a pasta.</summary>
+    public bool FolderInUse { get; init; }
 
     /// <summary>A regra diz quais são os processos da aplicação. Sem isso, <see cref="OwnerRunning"/> falso não prova que ela está fechada.</summary>
     public bool OwnerProcessesKnown { get; init; }

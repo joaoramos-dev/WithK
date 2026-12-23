@@ -1,0 +1,11 @@
+{
+  "id": "electron",
+  "name": "Electron",
+  "version": 1,
+  "match": { "installed": ["Node.js"], "process": ["node"], "script": ["npm-cli.js", "yarn.js", "pnpm.cjs", "install.js"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\electron\\Cache"
+  ],
+  "neverTouch": []
+}

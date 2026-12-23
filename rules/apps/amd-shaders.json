@@ -1,0 +1,16 @@
+{
+  "id": "amd-shaders",
+  "name": "AMD Software",
+  "version": 1,
+  "match": { "installed": ["AMD Software"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\AMD\\DxCache",
+    "%LOCALAPPDATA%\\AMD\\DxcCache",
+    "%LOCALAPPDATA%\\AMD\\VkCache",
+    "%LOCALAPPDATA%\\AMD\\GLCache",
+    "%LOCALLOW%\\AMD\\DxCache",
+    "%LOCALLOW%\\AMD\\DxcCache"
+  ],
+  "neverTouch": []
+}

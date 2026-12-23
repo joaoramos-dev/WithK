@@ -5,6 +5,7 @@ using WithK.Application.Cleanup;
 using WithK.Domain.Classification;
 using WithK.Domain.Cleanup;
 using WithK.Domain.Protection;
+using WithK.Domain.Risk;
 using WithK.Infrastructure.Cleanup;
 using WithK.TestKit;
 
@@ -144,6 +145,31 @@ public sealed class RemovalTests(Xunit.Abstractions.ITestOutputHelper output) : 
         // A aplicação abriu entre a revisão e a confirmação.
         var record = await _rig.ExecuteAsync(plan);
         Assert.All(record.Entries, e => Assert.Equal((EntryState.NotMoved, RemovalRefusal.OwnerRunning), (e.State, e.Reason)));
+    }
+
+    [Fact]
+    public async Task Throwaway_profile_leaves_only_while_no_browser_uses_it()
+    {
+        const string profile = @"Local\Temp\puppeteer_dev_chrome_profile-0PicF7";
+        _rig.File(profile + @"\Default\Cache\data_1", 5000, age: 2);
+        _rig.File(profile + @"\Default\Cache\data_2", 5000, age: 2, fill: 2);
+        await _rig.AnalyzeAsync();
+        Assert.Equal(Confidence.Moderate, _rig.Item(profile).Confidence);
+        var closed = _rig.Computer;
+        var plan = await _rig.PlanAsync(profile);
+        Assert.Equal(2, plan.FileCount);
+
+        // O navegador abriu entre a revisão e a confirmação, ou abriu um que não deixa ler a pasta que usa.
+        RunningProcess[] browsers = [new("msedge", null) { ArgumentsRead = true, DataDirectory = _rig.PathOf(profile) }, new("chrome", null)];
+        foreach (var browser in browsers)
+        {
+            _rig.Computer = closed with { Processes = [browser] };
+            Assert.Equal(RemovalRefusal.OwnerRunning, ReasonOf(await _rig.PlanAsync(profile)));
+        }
+        Assert.All((await _rig.ExecuteAsync(plan)).Entries, e => Assert.Equal((EntryState.NotMoved, RemovalRefusal.OwnerRunning), (e.State, e.Reason)));
+
+        _rig.Computer = closed;
+        Assert.All((await _rig.RemoveAsync(profile)).Entries, e => Assert.Equal(EntryState.Moved, e.State));
     }
 
     [Fact]

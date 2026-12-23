@@ -1,0 +1,13 @@
+{
+  "id": "fluxer",
+  "name": "Fluxer",
+  "version": 1,
+  "match": { "installed": ["Fluxer"], "process": ["Fluxer"] },
+  "reviewFirst": true,
+  "caches": [
+    "%APPDATA%\\fluxer\\Cache",
+    "%APPDATA%\\fluxer\\Code Cache",
+    "%APPDATA%\\fluxer\\GPUCache"
+  ],
+  "neverTouch": []
+}

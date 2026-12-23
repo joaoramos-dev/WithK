@@ -1,0 +1,13 @@
+{
+  "id": "spotify-loja",
+  "name": "Spotify (Microsoft Store)",
+  "version": 1,
+  "match": { "package": ["SpotifyAB.SpotifyMusic_zpdnekdrzrea0"], "process": ["Spotify"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Packages\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\\LocalCache\\Spotify\\*\\Cache",
+    "%LOCALAPPDATA%\\Packages\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\\LocalCache\\Spotify\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Packages\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\\LocalCache\\Spotify\\*\\GPUCache"
+  ],
+  "neverTouch": ["%LOCALAPPDATA%\\Packages\\SpotifyAB.SpotifyMusic_zpdnekdrzrea0\\LocalCache\\Spotify\\*\\Network"]
+}

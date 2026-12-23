@@ -98,7 +98,7 @@ public sealed class RemovalExecutor(ContextStage context, IFileHolder holder, IQ
             if (_fatal is null && !ct.IsCancellationRequested)
             {
                 await RefreshContextAsync().ConfigureAwait(false);
-                if (_check!.IsOwnerRunning(item.Item.Facts.Verdict.CatalogRuleId))
+                if (_check!.IsOwnerRunning(item.Item.Facts))
                     blocked = RemovalRefusal.OwnerRunning;
             }
             // Quem apagar da quarentena mais tarde precisa saber se este era um duplicado e onde estão as outras cópias.

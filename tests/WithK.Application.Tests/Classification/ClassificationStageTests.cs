@@ -78,12 +78,12 @@ public class ClassificationStageTests
 
     private static async Task<(ClassificationResult Result, Fakes Fakes)> Run(
         FileEntry[] files, FingerprintResult? fingerprint = null, Action<Fakes>? setup = null, ClassificationOptions? options = null,
-        bool installed = true, bool running = false, bool complete = true, IReadOnlyList<string>? exclusions = null, int perKind = 1000)
+        bool installed = true, bool running = false, RunningProcess[]? processes = null, bool complete = true, IReadOnlyList<string>? exclusions = null, int perKind = 1000)
     {
         var fakes = new Fakes(Create() with
         {
             InstalledApps = installed ? [new InstalledApp("App", null, null)] : [],
-            Processes = running ? [new RunningProcess("app", null)] : [],
+            Processes = processes ?? (running ? [new RunningProcess("app", null)] : []),
             InstalledAppsComplete = complete,
         });
         setup?.Invoke(fakes);
@@ -121,6 +121,27 @@ public class ClassificationStageTests
         Assert.Equal((ItemCategory.Orphan, Confidence.Moderate), (orphan.Category, orphan.Confidence));
         Assert.DoesNotContain((await Run(files, installed: false, complete: false)).Result.Items, i => i.IsSelectable);
     }
+
+    [Fact]
+    public async Task Throwaway_profile_is_suggested_only_when_no_browser_can_be_using_it()
+    {
+        const string profile = Temp + @"\puppeteer_dev_chrome_profile-0PicF7";
+        FileEntry[] files = [Entry(profile + @"\Default\Cache\data_1", 400, age: 2), Entry(profile + @"\Local State.json", 9, age: 2), Entry(Temp + @"\outra-pasta\a", 400, age: 2)];
+        async Task<ClassificationResult> With(params RunningProcess[] open) => (await Run(files, processes: open)).Result;
+        static RunningProcess Browser(string? folder) => new("msedge", null) { ArgumentsRead = true, DataDirectory = folder };
+
+        var unused = await With(Browser(null), Browser(Temp + @"\puppeteer_dev_chrome_profile-OutroX"));
+        Assert.Equal((ItemCategory.Temporary, Confidence.Moderate, 400L), (Item(unused, profile).Category, Item(unused, profile).Confidence, Item(unused, profile).RecoverableBytes));
+        Assert.Equal(Confidence.Low, Item(unused, Temp + @"\outra-pasta").Confidence);
+
+        Assert.Equal(Confidence.Low, Item(await With(Browser(profile)), profile).Confidence);
+        // Um navegador que não deixa ler a pasta dele pode ser o dono deste perfil.
+        Assert.Equal(Confidence.Low, Item(await With(new RunningProcess("chrome", null)), profile).Confidence);
+    }
+
+    [Fact]
+    public async Task Cache_inside_the_data_folder_of_an_open_program_is_low() =>
+        Assert.Equal(Confidence.Low, Item((await Run([Entry(Cache + @"\a")], processes: [new RunningProcess("outro-nome", null) { ArgumentsRead = true, DataDirectory = Roaming + @"\App" }])).Result, Cache).Confidence);
 
     [Fact]
     public async Task Excluded_folders_are_not_read_when_measuring()

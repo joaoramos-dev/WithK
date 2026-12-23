@@ -75,7 +75,7 @@ public sealed class RemovalPlanner(
         {
             if (Volume(item.Path) is { } volume)
                 return (null, volume);
-            if (check.IsOwnerRunning(item.Facts.Verdict.CatalogRuleId))
+            if (check.IsOwnerRunning(item.Facts))
                 return (null, RemovalRefusal.OwnerRunning);
             return item.Facts.Kind == ItemKind.File ? File(item) : await FolderAsync(item, ct).ConfigureAwait(false);
         }

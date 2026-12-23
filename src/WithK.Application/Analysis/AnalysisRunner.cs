@@ -84,6 +84,7 @@ public sealed class AnalysisRunner(
         return new AnalysisReport(AnalysisSummary.Create(found, result.Items, clock.UtcNow, watch.Elapsed), result.Items, gaps)
         {
             Scope = new AnalysisScope(found.Roots, found.Exclusions, [.. found.CloudDirectories]),
+            Held = HeldSpaceFinder.Find(found, analyzed, result.Items),
         };
     }
 

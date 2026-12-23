@@ -48,7 +48,20 @@ public sealed record InstalledApp(string DisplayName, string? Publisher, string?
 public sealed record AppPackage(string FamilyName, string? DataDirectory);
 
 /// <summary>Processo em execução. O caminho do executável é null quando o Windows não permite lê-lo.</summary>
-public sealed record RunningProcess(string Name, string? ExecutablePath);
+public sealed record RunningProcess(string Name, string? ExecutablePath)
+{
+    /// <summary>
+    /// Verdadeiro se os argumentos puderam ser lidos. Só o que está abaixo é guardado: a linha de comando inteira pode
+    /// ter senhas e não sai da leitura.
+    /// </summary>
+    public bool ArgumentsRead { get; init; }
+
+    /// <summary>Nomes (sem pasta) dos scripts JavaScript nos argumentos, como <c>npm-cli.js</c>.</summary>
+    public IReadOnlyList<string> Scripts { get; init; } = [];
+
+    /// <summary>Pasta de perfil informada a um navegador ou aplicação baseada nele.</summary>
+    public string? DataDirectory { get; init; }
+}
 
 /// <summary>Pasta sincronizada por um provedor de nuvem (OneDrive, Dropbox…).</summary>
 public sealed record SyncRoot(string Provider, string Path);

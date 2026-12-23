@@ -1,0 +1,13 @@
+{
+  "id": "xbox",
+  "name": "Xbox",
+  "version": 1,
+  "match": { "package": ["Microsoft.GamingApp_8wekyb3d8bbwe"], "process": ["XboxPcApp", "XboxPcAppFT"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Packages\\Microsoft.GamingApp_8wekyb3d8bbwe\\LocalState\\EBWebView\\*\\Cache",
+    "%LOCALAPPDATA%\\Packages\\Microsoft.GamingApp_8wekyb3d8bbwe\\LocalState\\EBWebView\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Packages\\Microsoft.GamingApp_8wekyb3d8bbwe\\LocalState\\EBWebView\\*\\GPUCache"
+  ],
+  "neverTouch": ["%LOCALAPPDATA%\\Packages\\Microsoft.GamingApp_8wekyb3d8bbwe\\LocalState\\EBWebView\\*\\Network"]
+}

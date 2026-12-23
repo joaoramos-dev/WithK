@@ -35,6 +35,30 @@ public class AnalysisRunnerTests
     }
 
     [Fact]
+    public async Task Large_protected_places_are_explained_without_counting_anything_twice()
+    {
+        const long GB = 1L << 30;
+        var system = new FakeSystem()
+            .Add(@"C:\hiberfil.sys", 7 * GB)
+            .Add(SyntheticSystem.Local + @"\Docker\wsl\disk\data.vhdx", 5 * GB)
+            .Add(SyntheticSystem.Local + @"\npm-cache\_npx\0a\index.js", 2 * GB)
+            .Add(SyntheticSystem.Local + @"\npm-cache\outro\a", GB)
+            .Add(SyntheticSystem.Roaming + @"\App\Cache\a", 3 * GB)
+            .Add(SyntheticSystem.Roaming + @"\App\dados\a.db", GB)
+            .Add(SyntheticSystem.Local + @"\Pequeno\a", GB / 4)
+            .Add(SyntheticSystem.Temp + @"\pasta\a", 4 * GB, ageDays: 1)
+            .Add(@"C:\Program Files\Jogo\a.pak", 6 * GB);
+        var report = await system.CreateRunner().RunAsync(new ScanRequest([@"C:\"]));
+
+        Assert.Equal(
+            [("Hibernação", 7 * GB), ("Jogo", 6 * GB), ("Docker", 5 * GB), ("Ferramentas do npx", 2 * GB), ("npm-cache", GB), ("App", GB)],
+            report.Held.Select(h => (h.Name, h.Bytes)));
+        Assert.All(report.Held, h => Assert.True(h.Reason.Length > 0 && h.Advice.Length > 0));
+        // Só informa: nenhum destes locais vira item que possa ser marcado.
+        Assert.DoesNotContain(report.Items, i => i.IsSelectable && report.Held.Any(h => h.Path == i.Path));
+    }
+
+    [Fact]
     public async Task Summary_matches_the_items_and_never_counts_low_as_recoverable()
     {
         var report = await FakeSystem.Typical().CreateRunner().RunAsync(Profile);

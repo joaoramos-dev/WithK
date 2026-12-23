@@ -82,6 +82,10 @@ public sealed class JsonAppRuleSource : IAppRuleSource
 
         public string[]? Caches { get; init; }
 
+        public bool Diagnostics { get; init; }
+
+        public bool ReviewFirst { get; init; }
+
         [JsonRequired]
         public string[]? NeverTouch { get; init; }
 
@@ -91,10 +95,11 @@ public sealed class JsonAppRuleSource : IAppRuleSource
             {
                 Installed = Match?.Installed ?? [],
                 Processes = Match?.Process ?? [],
+                Scripts = Match?.Script ?? [],
                 Packages = Match?.Package ?? [],
                 Os = Match?.Os ?? false,
             },
-            Caches ?? [], NeverTouch ?? [], source);
+            Caches ?? [], NeverTouch ?? [], source) { Diagnostics = Diagnostics, ReviewFirst = ReviewFirst };
     }
 
     private sealed record MatchDto
@@ -102,6 +107,8 @@ public sealed class JsonAppRuleSource : IAppRuleSource
         public string[]? Installed { get; init; }
 
         public string[]? Process { get; init; }
+
+        public string[]? Script { get; init; }
 
         public string[]? Package { get; init; }
 

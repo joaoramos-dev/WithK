@@ -137,7 +137,11 @@ public sealed class SystemContextProvider(IAppDataPaths appData, IClock clock) :
                     var path = NativeSystem.ProcessImagePath(process.Id);
                     if (path is null)
                         hidden++;
-                    result.Add(new RunningProcess(process.ProcessName, path));
+                    var arguments = NativeSystem.ProcessArguments(process.Id);
+                    var (scripts, data) = ProcessArguments.Parse(arguments ?? []);
+                    var found = new RunningProcess(process.ProcessName, path) { ArgumentsRead = arguments is not null, Scripts = scripts };
+                    // TEMP costuma vir em nome curto (8.3); o scanner só vê o caminho real. Guarda os dois.
+                    result.UnionWith(WithRealPath(data).Select(d => found with { DataDirectory = d }));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
                 {

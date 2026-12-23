@@ -1,0 +1,13 @@
+{
+  "id": "nvidia-shaders",
+  "name": "Driver da NVIDIA",
+  "version": 1,
+  "match": { "installed": ["NVIDIA Graphics Driver", "NVIDIA Driver"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\NVIDIA\\DXCache",
+    "%LOCALAPPDATA%\\NVIDIA\\GLCache",
+    "%LOCALLOW%\\NVIDIA\\PerDriverVersion\\DXCache"
+  ],
+  "neverTouch": []
+}

@@ -1,0 +1,14 @@
+{
+  "id": "battlenet",
+  "name": "Battle.net",
+  "version": 1,
+  "match": { "installed": ["Battle.net"], "process": ["Battle.net", "Battle.net Launcher"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Battle.net\\Cache",
+    "%LOCALAPPDATA%\\Battle.net\\BrowserCaches\\*\\Cache",
+    "%LOCALAPPDATA%\\Battle.net\\BrowserCaches\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Battle.net\\BrowserCaches\\*\\GPUCache"
+  ],
+  "neverTouch": ["%LOCALAPPDATA%\\Battle.net\\BrowserCaches\\*\\Network"]
+}

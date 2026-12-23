@@ -21,6 +21,8 @@ public static class AppRuleValidator
             errors.Add("Sem critério de reconhecimento (installed, process, package).");
         else if (definition.Match.Installed.Concat(definition.Match.Processes).Concat(definition.Match.Packages).Any(string.IsNullOrWhiteSpace))
             errors.Add("Critério de reconhecimento em branco (casaria com qualquer aplicação).");
+        else if (definition.Match.Scripts.Count > 0 && (definition.Match.Processes.Count == 0 || definition.Match.Scripts.Any(string.IsNullOrWhiteSpace)))
+            errors.Add("\"script\" exige \"process\" e não aceita nome em branco.");
         if (definition.Caches is null || definition.Caches.Count == 0)
             errors.Add("Sem padrões de cache.");
 
@@ -53,7 +55,7 @@ public static class AppRuleValidator
 
         if (errors.Count > 0)
             return (null, errors);
-        return (new AppRule(definition.Id, definition.Name, definition.Version, definition.Match!, caches, neverTouch), errors);
+        return (new AppRule(definition.Id, definition.Name, definition.Version, definition.Match!, caches, neverTouch) { Diagnostics = definition.Diagnostics, ReviewFirst = definition.ReviewFirst }, errors);
     }
 
     private static List<PathPattern> ParseAll(IEnumerable<string?> texts, string field, List<string> errors)

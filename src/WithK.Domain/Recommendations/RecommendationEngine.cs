@@ -13,7 +13,7 @@ public static class RecommendationEngine
     /// <summary>Evidência que melhor explica cada categoria.</summary>
     private static readonly Dictionary<ItemCategory, string[]> MainEvidence = new()
     {
-        [ItemCategory.Temporary] = [EvidenceCodes.Idle, EvidenceCodes.Old],
+        [ItemCategory.Temporary] = [EvidenceCodes.Throwaway, EvidenceCodes.Idle, EvidenceCodes.Old],
         [ItemCategory.Cache] = [EvidenceCodes.AppRecognized],
         [ItemCategory.Orphan] = [EvidenceCodes.AppNotFound],
         [ItemCategory.Residue] = [EvidenceCodes.Kind],
@@ -86,6 +86,7 @@ public static class RecommendationEngine
             return "O conteúdo continua na cópia que ficar. Atalhos e programas que usam este caminho deixam de encontrá-lo.";
         return item.Category switch
         {
+            ItemCategory.Temporary when facts.IsThrowawayProfile => "A ferramenta cria outro perfil quando precisa. Sessões abertas dentro deste se perdem.",
             ItemCategory.Temporary => "Programas criam novos arquivos temporários quando precisam.",
             ItemCategory.Cache => $"{app} recria este conteúdo. Os primeiros acessos podem ficar mais lentos.",
             ItemCategory.Orphan => $"Se {app} ainda for usado, em versão portátil por exemplo, terá de recriar este conteúdo.",
@@ -129,6 +130,7 @@ public static class RecommendationEngine
 
     private static string? CheckFor(RiskFactor risk, ClassifiedItem item) => risk.Code switch
     {
+        RiskCodes.AppRunning when item.Facts.FolderInUse => "Feche o programa que usa esta pasta e faça uma nova análise.",
         RiskCodes.AppRunning => $"Feche {item.Facts.Verdict.OwnerApp ?? "a aplicação"} e faça uma nova análise.",
         RiskCodes.InProject => "Veja se o projeto ainda depende deste arquivo.",
         RiskCodes.UserData => "É um dado pessoal: abra e confirme que você não precisa dele.",

@@ -51,6 +51,30 @@ public class ShellWindowTests(UiFixture ui, Xunit.Abstractions.ITestOutputHelper
     });
 
     [Fact]
+    public Task Overview_explains_large_protected_places_without_offering_an_action() => ui.Run(async () =>
+    {
+        var system = FakeSystem.Typical().Add(SyntheticSystem.Local + @"\Docker\wsl\disk\data.vhdx", 5 * TestShell.GB)
+            .Add(SyntheticSystem.Local + @"\Estúdio\projeto.bin", 2 * TestShell.GB);
+        var shell = new TestShell(system);
+        var window = shell.Open(900, 560);
+        await UiFixture.Settle();
+        Assert.False(shell.Dashboard.HasHeld);
+
+        shell.Publish(await system.CreateRunner().RunAsync(new ScanRequest([SyntheticSystem.Profile])));
+        await UiFixture.Settle();
+        Assert.Equal(2, shell.Dashboard.Held.Count);
+        var held = shell.Dashboard.Held[0];
+        var row = UiFixture.Find<TextBlock>(window).Single(t => t.Text == held.Advice);
+        Assert.Contains(UiFixture.Find<TextBlock>(window), t => t.Text == held.SizeText);
+        for (DependencyObject? d = row; d is not null; d = VisualTreeHelper.GetParent(d))
+            Assert.False(d is ButtonBase, "a linha não pode ser clicável");
+        row.BringIntoView();
+        await UiFixture.Settle();
+        Render(window, "28-grande-nao-sugerido", 1, 1);
+        window.Close();
+    });
+
+    [Fact]
     public Task Every_page_loads_empty_and_with_data() => ui.Run(async () =>
     {
         var shell = new TestShell();
@@ -623,17 +647,19 @@ public class ShellWindowTests(UiFixture ui, Xunit.Abstractions.ITestOutputHelper
         Save("18-desfeita");
         window.Close();
 
-        void Save(string name, int minimum = 1000)
-        {
-            var root = (FrameworkElement)window.Content;
-            var bitmap = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-            bitmap.Render(root);
-            Assert.True(bitmap.PixelWidth >= minimum * scale);
-            if (Environment.GetEnvironmentVariable("WITHK_SCREENSHOTS") is not { Length: > 0 } folder)
-                return;
-            var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
-            using var file = File.Create(Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{name}@{scale}x.png")));
-            encoder.Save(file);
-        }
+        void Save(string name, int minimum = 1000) => Render(window, name, scale, minimum);
     });
+
+    private static void Render(ShellWindow window, string name, int scale, int minimum)
+    {
+        var root = (FrameworkElement)window.Content;
+        var bitmap = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        Assert.True(bitmap.PixelWidth >= minimum * scale);
+        if (Environment.GetEnvironmentVariable("WITHK_SCREENSHOTS") is not { Length: > 0 } folder)
+            return;
+        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
+        using var file = File.Create(Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{name}@{scale}x.png")));
+        encoder.Save(file);
+    }
 }

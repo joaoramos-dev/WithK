@@ -77,6 +77,9 @@ public sealed record AnalysisReport(AnalysisSummary Summary, IReadOnlyList<Class
 {
     public AnalysisScope Scope { get; init; } = AnalysisScope.None;
 
+    /// <summary>Os maiores locais protegidos, do maior para o menor. Só informativo.</summary>
+    public IReadOnlyList<HeldSpace> Held { get; init; } = [];
+
     /// <summary>
     /// Relatório sem os itens que saíram, inteiros ou em parte: os números deles já não valem. Um duplicado que ficou
     /// sem par também sai, porque deixou de ser duplicado.

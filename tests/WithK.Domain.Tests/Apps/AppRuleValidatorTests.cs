@@ -10,6 +10,15 @@ public class AppRuleValidatorTests
         new("id", "Nome", 1, match ?? new AppMatch { Installed = ["Nome"] }, caches, neverTouch ?? [], "id.json");
 
     [Fact]
+    public void Script_needs_a_process_and_a_name()
+    {
+        string[] caches = [@"%LOCALAPPDATA%\A\Cache"];
+        Assert.NotNull(AppRuleValidator.Validate(Rule(caches, match: new AppMatch { Processes = ["node"], Scripts = ["a.js"] })).Rule);
+        Assert.Null(AppRuleValidator.Validate(Rule(caches, match: new AppMatch { Installed = ["A"], Scripts = ["a.js"] })).Rule);
+        Assert.Null(AppRuleValidator.Validate(Rule(caches, match: new AppMatch { Processes = ["node"], Scripts = [" "] })).Rule);
+    }
+
+    [Fact]
     public void Precise_rule_is_accepted()
     {
         var (rule, errors) = AppRuleValidator.Validate(Rule([@"%LOCALAPPDATA%\A\User Data\*\Cache"], [@"%LOCALAPPDATA%\A\User Data\*\Extensions"]));

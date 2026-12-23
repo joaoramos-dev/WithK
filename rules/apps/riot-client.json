@@ -1,0 +1,16 @@
+{
+  "id": "riot-client",
+  "name": "Riot Client",
+  "version": 1,
+  "match": { "installed": ["Riot Client", "League of Legends"], "process": ["RiotClientServices", "RiotClientUx", "RiotClientUxRender", "Riot Client", "LeagueClient", "LeagueClientUx"] },
+  "reviewFirst": true,
+  "caches": [
+    "%APPDATA%\\riot-client-ux\\Cache",
+    "%APPDATA%\\riot-client-ux\\Code Cache",
+    "%APPDATA%\\riot-client-ux\\GPUCache",
+    "%APPDATA%\\Riot Client\\Cache",
+    "%APPDATA%\\Riot Client\\Code Cache",
+    "%APPDATA%\\Riot Client\\GPUCache"
+  ],
+  "neverTouch": []
+}

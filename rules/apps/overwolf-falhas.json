@@ -1,0 +1,12 @@
+{
+  "id": "overwolf-falhas",
+  "name": "Overwolf",
+  "version": 1,
+  "match": { "installed": ["Overwolf"], "process": ["Overwolf", "OverwolfBrowser"] },
+  "diagnostics": true,
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Overwolf\\CrashDumps"
+  ],
+  "neverTouch": []
+}

@@ -40,6 +40,48 @@ public class ClassificationEngineTests
     public void Idle_temporary_file_without_process_is_high() =>
         AssertResult(Facts(10, Cache) with { IsTemporaryArea = true }, ItemCategory.Temporary, Confidence.High);
 
+    [Theory]
+    [InlineData(0, false, ItemCategory.Other, Confidence.Low)]
+    [InlineData(1, false, ItemCategory.Temporary, Confidence.Moderate)]
+    [InlineData(6, false, ItemCategory.Temporary, Confidence.Moderate)]
+    [InlineData(1, true, ItemCategory.Temporary, Confidence.Low)]
+    [InlineData(90, true, ItemCategory.Temporary, Confidence.Low)]
+    public void Throwaway_profile_is_moderate_only_when_idle_and_unused(int age, bool inUse, ItemCategory category, Confidence confidence) =>
+        AssertResult(Facts(age, Cache) with { IsTemporaryArea = true, IsThrowawayProfile = true, FolderInUse = inUse, OwnerRunning = inUse }, category, confidence);
+
+    [Fact]
+    public void Cache_of_a_new_rule_never_reaches_high()
+    {
+        var folder = Facts(90, Cache) with { Kind = ItemKind.CacheFolder };
+        AssertResult(folder, ItemCategory.Cache, Confidence.High);
+        AssertResult(folder with { IsReviewFirst = true }, ItemCategory.Cache, Confidence.Moderate);
+    }
+
+    [Fact]
+    public void Other_temporary_folders_still_wait_a_week() =>
+        AssertResult(Facts(6, Cache) with { IsTemporaryArea = true }, ItemCategory.Other, Confidence.Low);
+
+    [Fact]
+    public void Crash_reports_are_residue_and_never_presented_as_a_cache()
+    {
+        foreach (var verdict in new[] { Cache, Orphan })
+        {
+            var item = Classify(Facts(90, verdict) with { IsDiagnostics = true, FileKind = FileKind.Dump });
+            Assert.Equal((ItemCategory.Residue, Confidence.Moderate), (item.Category, item.Confidence));
+            Assert.DoesNotContain(item.Classification.Evidence, e => e.Text.Contains("recria", StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("puppeteer_dev_chrome_profile-0PicF7", true)]
+    [InlineData("playwright_chromiumdev_profile-aB3dE9", true)]
+    [InlineData("puppeteer_dev_chrome_profile-", false)]
+    [InlineData("puppeteer_dev_chrome_profile-0PicF7-copia", false)]
+    [InlineData("meu puppeteer_dev_chrome_profile-0PicF7", false)]
+    [InlineData("chrome_profile-0PicF7", false)]
+    public void Only_exact_tool_names_are_throwaway_profiles(string name, bool expected) =>
+        Assert.Equal(expected, ThrowawayProfiles.IsMatch(name));
+
     [Fact]
     public void Old_installer_is_moderate()
     {

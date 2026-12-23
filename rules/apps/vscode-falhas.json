@@ -1,0 +1,12 @@
+{
+  "id": "vscode-falhas",
+  "name": "Visual Studio Code",
+  "version": 1,
+  "match": { "installed": ["Microsoft Visual Studio Code"], "process": ["Code"] },
+  "diagnostics": true,
+  "reviewFirst": true,
+  "caches": [
+    "%APPDATA%\\Code\\Crashpad\\reports"
+  ],
+  "neverTouch": []
+}

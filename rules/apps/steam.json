@@ -1,0 +1,16 @@
+{
+  "id": "steam",
+  "name": "Steam",
+  "version": 1,
+  "match": { "installed": ["Steam"], "process": ["steam", "steamwebhelper"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Steam\\htmlcache\\Cache",
+    "%LOCALAPPDATA%\\Steam\\htmlcache\\Code Cache",
+    "%LOCALAPPDATA%\\Steam\\htmlcache\\GPUCache",
+    "%LOCALAPPDATA%\\Steam\\htmlcache\\*\\Cache",
+    "%LOCALAPPDATA%\\Steam\\htmlcache\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Steam\\htmlcache\\*\\GPUCache"
+  ],
+  "neverTouch": ["%LOCALAPPDATA%\\Steam\\htmlcache\\Default\\Network"]
+}

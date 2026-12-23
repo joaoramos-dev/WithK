@@ -31,6 +31,45 @@ public class SystemContextProviderTests
         Assert.True(policy.Evaluate(@"C:\.withk\quarantine\a.txt", FileAttributes.Normal).IsProtected);
     }
 
+    [Fact]
+    public void Reads_the_arguments_of_a_real_process_and_keeps_only_what_matters()
+    {
+        using var s = new SandboxBuilder();
+        var folder = s.Dir("perfil com espaço");
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe") { RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true };
+        foreach (var a in new[] { "/k", "rem", "--user-data-dir=" + folder, "--senha=segredo", @"C:\x\npm-cli.js" })
+            start.ArgumentList.Add(a);
+        using var process = System.Diagnostics.Process.Start(start)!;
+        try
+        {
+            var arguments = NativeSystem.ProcessArguments(process.Id);
+            Assert.NotNull(arguments);
+            Assert.Contains("--user-data-dir=" + folder, arguments);
+
+            var found = Assert.Single(new SystemContextProvider(new AppDataPaths(@"C:\WithK-teste"), new FakeClock()).Capture().Processes,
+                p => string.Equals(p.DataDirectory, folder, StringComparison.OrdinalIgnoreCase));
+            Assert.True(found.ArgumentsRead);
+            Assert.Equal(["npm-cli.js"], found.Scripts);
+            Assert.DoesNotContain("segredo", found.ToString(), StringComparison.Ordinal);
+        }
+        finally
+        {
+            process.StandardInput.Close(); // o cmd termina sozinho
+            process.WaitForExit(10_000);
+        }
+    }
+
+    [Theory]
+    [InlineData(@"C:\p\a", "--user-data-dir=C:/p/a/")]
+    [InlineData(@"C:\p\a", "--user-data-dir", @"C:\p\a")]
+    [InlineData(@"C:\p\a", "-profile", @"C:\p\a")]
+    [InlineData(null, "--user-data-dir=relativo")]
+    [InlineData(null, "--user-data-dir")]
+    [InlineData(null, "--user-data-dir=")]
+    [InlineData(null, @"C:\p\a")]
+    public void Finds_the_profile_folder_in_the_arguments(string? expected, params string[] arguments) =>
+        Assert.Equal(expected, ProcessArguments.Parse(["navegador.exe", .. arguments]).DataDirectory);
+
     [Theory]
     [InlineData(@"""C:\Apps\Meu App\un.exe"" /S", @"C:\Apps\Meu App\un.exe")]
     [InlineData(@"C:\Apps\Meu App\un.exe /S", @"C:\Apps\Meu App\un.exe")]

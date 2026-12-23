@@ -48,6 +48,7 @@ public static class EvidenceCodes
     public const string CatalogRule = "rule.catalog";
     public const string AppRecognized = "app.recognized";
     public const string AppNotFound = "app.not-found";
+    public const string Throwaway = "temporary.throwaway-profile";
     public const string Idle = "activity.idle";
     public const string Old = "activity.old";
     public const string FolderOld = "folder.old";

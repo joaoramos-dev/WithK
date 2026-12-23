@@ -19,7 +19,7 @@ public static class RiskEngine
         if (facts.Usage == FileUsage.InUse)
             factors.Add(new RiskFactor(RiskCodes.InUse, RiskLevel.Blocked, "Aberto por um programa agora."));
         if (facts.OwnerRunning)
-            factors.Add(new RiskFactor(RiskCodes.AppRunning, RiskLevel.High, $"{facts.Verdict.OwnerApp ?? "A aplicação"} está em execução."));
+            factors.Add(new RiskFactor(RiskCodes.AppRunning, RiskLevel.High, facts.FolderInUse ? "Um programa aberto está usando esta pasta." : $"{facts.Verdict.OwnerApp ?? "A aplicação"} está em execução."));
         // Um cache do catálogo tem caminho exato: um marcador de projeto em uma pasta acima não diz nada sobre ele.
         if (facts.InProject && !facts.IsFromCatalog)
             factors.Add(new RiskFactor(RiskCodes.InProject, RiskLevel.High, "Dentro de um projeto; pode ser uma dependência dele."));
@@ -31,7 +31,10 @@ public static class RiskEngine
 
         var recent = facts.IsTemporaryArea ? thresholds.RecentTemporary : thresholds.Recent;
         // Cache em uso normal é sempre recente: exige revisão, mas não impede.
-        var recentLevel = facts.IsFromCatalog && !facts.IsTemporaryArea ? RiskLevel.Medium : RiskLevel.High;
+        // Um perfil descartável parado, que nenhum programa aberto usa, também: a idade sozinha não mostra uso.
+        var recentLevel = (facts.IsFromCatalog && !facts.IsTemporaryArea)
+            || (facts is { IsThrowawayProfile: true, FolderInUse: false } && now - facts.ActivityUtc >= thresholds.RecentThrowaway)
+            ? RiskLevel.Medium : RiskLevel.High;
         if (now - facts.ActivityUtc < recent)
             factors.Add(new RiskFactor(RiskCodes.RecentActivity, recentLevel, $"Criado ou modificado há menos de {recent.TotalDays:0} dias."));
         else if (facts.LastAccessUtc is { } access && now - access < recent)

@@ -1,0 +1,13 @@
+{
+  "id": "overwolf",
+  "name": "Overwolf",
+  "version": 1,
+  "match": { "installed": ["Overwolf"], "process": ["Overwolf", "OverwolfBrowser"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Overwolf\\CefBrowserCache\\*\\Cache",
+    "%LOCALAPPDATA%\\Overwolf\\CefBrowserCache\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Overwolf\\CefBrowserCache\\*\\GPUCache"
+  ],
+  "neverTouch": ["%LOCALAPPDATA%\\Overwolf\\CefBrowserCache\\*\\Network"]
+}

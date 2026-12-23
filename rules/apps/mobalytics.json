@@ -1,0 +1,13 @@
+{
+  "id": "mobalytics",
+  "name": "Mobalytics",
+  "version": 1,
+  "match": { "installed": ["Mobalytics"], "process": ["Mobalytics", "mobalytics-desktop"] },
+  "reviewFirst": true,
+  "caches": [
+    "%APPDATA%\\Mobalytics\\Cache",
+    "%APPDATA%\\Mobalytics\\Code Cache",
+    "%APPDATA%\\Mobalytics\\GPUCache"
+  ],
+  "neverTouch": []
+}

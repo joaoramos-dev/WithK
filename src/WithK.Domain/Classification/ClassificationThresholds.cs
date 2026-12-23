@@ -11,6 +11,9 @@ public sealed record ClassificationThresholds
     /// <summary>O mesmo, para temporários.</summary>
     public TimeSpan RecentTemporary { get; init; } = TimeSpan.FromDays(7);
 
+    /// <summary>O mesmo, para perfis descartáveis que nenhum programa aberto usa.</summary>
+    public TimeSpan RecentThrowaway { get; init; } = TimeSpan.FromDays(1);
+
     /// <summary>Sem atividade há mais que isto: antigo.</summary>
     public TimeSpan Old { get; init; } = TimeSpan.FromDays(365);
 

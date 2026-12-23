@@ -1,8 +1,0 @@
-{
-  "id": "yarn",
-  "name": "Yarn",
-  "version": 1,
-  "match": { "installed": ["Yarn", "Node.js"], "process": ["node"] },
-  "caches": ["%LOCALAPPDATA%\\Yarn\\Cache"],
-  "neverTouch": []
-}

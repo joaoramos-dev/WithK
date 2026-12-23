@@ -14,6 +14,12 @@ public sealed record AppMatch
 
     public IReadOnlyList<string> Packages { get; init; } = [];
 
+    /// <summary>
+    /// Scripts que identificam a aplicação quando o processo é um interpretador comum (ex.: <c>npm-cli.js</c> em node).
+    /// Vazio: basta o nome do processo. Usado só para saber se ela está em execução, e não para reconhecê-la.
+    /// </summary>
+    public IReadOnlyList<string> Scripts { get; init; } = [];
+
     public bool Os { get; init; }
 
     public bool IsEmpty => !Os && Installed.Count == 0 && Processes.Count == 0 && Packages.Count == 0;
@@ -27,7 +33,14 @@ public sealed record AppRuleDefinition(
     AppMatch Match,
     IReadOnlyList<string> Caches,
     IReadOnlyList<string> NeverTouch,
-    string Source);
+    string Source)
+{
+    /// <summary>As pastas guardam despejos de falhas, e não conteúdo que a aplicação recria.</summary>
+    public bool Diagnostics { get; init; }
+
+    /// <summary>Regra ainda pouco usada: os caches dela nunca passam de confiança moderada.</summary>
+    public bool ReviewFirst { get; init; }
+}
 
 /// <summary>Regra validada. Só libera caches se a aplicação for reconhecida no sistema.</summary>
 public sealed record AppRule(
@@ -38,11 +51,21 @@ public sealed record AppRule(
     IReadOnlyList<PathPattern> Caches,
     IReadOnlyList<PathPattern> NeverTouch)
 {
-    /// <summary>Algum processo da aplicação está em execução. Os nomes dos processos são sempre legíveis.</summary>
+    /// <summary>As pastas guardam despejos de falhas, e não conteúdo que a aplicação recria.</summary>
+    public bool Diagnostics { get; init; }
+
+    /// <summary>Regra ainda pouco usada: os caches dela nunca passam de confiança moderada.</summary>
+    public bool ReviewFirst { get; init; }
+
+    /// <summary>
+    /// Algum processo da aplicação está em execução. Os nomes dos processos são sempre legíveis; se a regra depende
+    /// dos argumentos e eles não puderam ser lidos, o processo conta como sendo da aplicação.
+    /// </summary>
     public bool IsRunning(SystemSnapshot system)
     {
         ArgumentNullException.ThrowIfNull(system);
-        return system.Processes.Any(p => Match.Processes.Any(n => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase)));
+        return system.Processes.Any(p => Match.Processes.Any(n => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase))
+            && (Match.Scripts.Count == 0 || !p.ArgumentsRead || p.Scripts.Any(s => Match.Scripts.Contains(s, StringComparer.OrdinalIgnoreCase))));
     }
 
     public bool IsRecognized(SystemSnapshot system)

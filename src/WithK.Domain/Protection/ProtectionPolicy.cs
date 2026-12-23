@@ -20,6 +20,7 @@ public sealed class ProtectionPolicy
     private readonly List<AppRule> _recognized;
     private readonly List<AppRule> _orphans;
     private readonly IReadOnlyList<AppRule> _allRules;
+    private readonly List<string> _dataDirectories;
 
     public ProtectionPolicy(SystemSnapshot system, AppRuleCatalog catalog)
     {
@@ -57,6 +58,8 @@ public sealed class ProtectionPolicy
                 _runningDirectories.Add((dir, label));
         }
 
+        _dataDirectories = [.. system.Processes.Select(p => p.DataDirectory).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+        BrowserFoldersKnown = !system.Processes.Any(p => !p.ArgumentsRead && ThrowawayProfiles.IsBrowser(p.Name));
         _allRules = catalog.Rules;
         _recognized = catalog.Rules.Where(r => r.IsRecognized(system)).ToList();
         _orphans = system.InstalledAppsComplete ? catalog.Rules.Except(_recognized).ToList() : [];
@@ -78,6 +81,13 @@ public sealed class ProtectionPolicy
     public bool IsTemporaryRule(string ruleId) => FindRule(ruleId) is { Match.Os: true };
 
     public AppRule? FindRule(string ruleId) => _allRules.FirstOrDefault(r => string.Equals(r.Id, ruleId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Falso se há um navegador aberto cuja pasta de perfil não pôde ser lida: ele pode estar usando qualquer uma.</summary>
+    public bool BrowserFoldersKnown { get; }
+
+    /// <summary>Um programa aberto declara usar a pasta, algo dentro dela ou uma pasta que a contém.</summary>
+    public bool IsUsedByProcess(string path) =>
+        _dataDirectories.Any(d => PathScope.IsSameOrUnder(path, d) || PathScope.IsSameOrUnder(d, path));
 
     /// <summary>Verdadeiro se existe área protegida, aplicação, processo ou pasta sincronizada em qualquer nível dentro da pasta.</summary>
     public bool ContainsProtectedArea(string directory) =>

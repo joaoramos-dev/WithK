@@ -1,0 +1,11 @@
+{
+  "id": "stremio",
+  "name": "Stremio",
+  "version": 1,
+  "match": { "installed": ["Stremio"], "process": ["stremio", "stremio-shell-ng", "QtWebEngineProcess"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Smart Code ltd\\Stremio\\cache\\QtWebEngine\\*\\Cache"
+  ],
+  "neverTouch": []
+}

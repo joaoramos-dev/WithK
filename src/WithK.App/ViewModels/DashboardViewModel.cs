@@ -15,6 +15,12 @@ public sealed record CategoryViewModel(ItemCategory Category, string Name, doubl
     public string AccessibleName => $"{Name}: {RecoverableText}{(ReviewText.Length > 0 ? ", " + ReviewText : "")}. Ver itens.";
 }
 
+/// <summary>Local grande e protegido, só para informar.</summary>
+public sealed record HeldSpaceViewModel(string Name, string Path, string SizeText, string Reason, string Advice)
+{
+    public string AccessibleName => $"{Name}, {SizeText}. {Reason} {Advice}";
+}
+
 /// <summary>Visão geral: unidades, espaço potencialmente recuperável e recomendações prioritárias da última análise.</summary>
 public sealed partial class DashboardViewModel : PageViewModel
 {
@@ -62,6 +68,10 @@ public sealed partial class DashboardViewModel : PageViewModel
     public bool HasSummary => Summary is not null;
 
     public bool HasPriorities => Priorities.Count > 0;
+
+    public IReadOnlyList<HeldSpaceViewModel> Held { get; private set; } = [];
+
+    public bool HasHeld => Held.Count > 0;
 
     public bool HasCategories => Categories.Count > 0;
 
@@ -134,6 +144,7 @@ public sealed partial class DashboardViewModel : PageViewModel
             c.Category, Formatting.Name(c.Category), c.RecoverableBytes, c.ReviewBytes, maximum,
             Formatting.Size(c.RecoverableBytes),
             c.ReviewBytes > 0 ? $"+ {Formatting.Size(c.ReviewBytes)} em baixa" : ""))];
+        Held = [.. (_session.Report?.Held ?? []).Select(h => new HeldSpaceViewModel(h.Name, h.Path, Formatting.Size(h.Bytes), h.Reason, h.Advice))];
         OnPropertyChanged(string.Empty); // tudo depende do resumo
     }
 }

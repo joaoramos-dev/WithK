@@ -1,0 +1,16 @@
+{
+  "id": "opera-gx",
+  "name": "Opera GX",
+  "version": 1,
+  "match": { "installed": ["Opera GX"], "process": ["opera"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\Cache",
+    "%LOCALAPPDATA%\\Opera Software\\Opera GX Stable\\*\\Cache",
+    "%APPDATA%\\Opera Software\\Opera GX Stable\\Code Cache",
+    "%APPDATA%\\Opera Software\\Opera GX Stable\\GPUCache",
+    "%APPDATA%\\Opera Software\\Opera GX Stable\\*\\Code Cache",
+    "%APPDATA%\\Opera Software\\Opera GX Stable\\*\\GPUCache"
+  ],
+  "neverTouch": ["%APPDATA%\\Opera Software\\Opera GX Stable\\Default\\Network"]
+}

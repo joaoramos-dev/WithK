@@ -143,6 +143,27 @@
                         <TextBlock Text="{Binding PrioritiesMessage}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" Visibility="{Binding HasPriorities, Converter={StaticResource Hidden}}" />
                     </StackPanel>
                 </Grid>
+
+                <!-- Grandes e protegidos: só informativo, sem nenhuma ação -->
+                <StackPanel Margin="0,32,0,0" Visibility="{Binding HasHeld, Converter={StaticResource Visible}}">
+                    <TextBlock Text="Grande, mas não sugerido" Style="{StaticResource Text.Section}" />
+                    <TextBlock Text="O WithK não mexe nestes locais. Veja por que ficaram de fora e como liberar espaço com segurança." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,2,0,6" />
+                    <ItemsControl ItemsSource="{Binding Held}" Focusable="False" AutomationProperties.Name="Grande, mas não sugerido">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:HeldSpaceViewModel}">
+                                <DockPanel Margin="0,8" AutomationProperties.Name="{Binding AccessibleName}">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource Text.Base}" MinWidth="64" TextAlignment="Right" Margin="16,0,0,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Path, Mode=OneWay}" Style="{StaticResource Text.Path}" ToolTip="{Binding Path, Mode=OneWay}" Margin="0,1,0,3" />
+                                        <TextBlock Text="{Binding Reason}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Advice}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </StackPanel>
             </StackPanel>
         </Grid>

@@ -1,0 +1,16 @@
+{
+  "id": "ea-app",
+  "name": "EA app",
+  "version": 1,
+  "match": { "installed": ["EA app"], "process": ["EADesktop", "EALauncher", "EABackgroundService"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Electronic Arts\\EA Desktop\\CEF\\BrowserCache\\*\\Cache",
+    "%LOCALAPPDATA%\\Electronic Arts\\EA Desktop\\CEF\\BrowserCache\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Electronic Arts\\EA Desktop\\CEF\\BrowserCache\\*\\GPUCache",
+    "%LOCALAPPDATA%\\Electronic Arts\\EA Desktop\\CEF\\*\\*\\BrowserCache\\Cache",
+    "%LOCALAPPDATA%\\Electronic Arts\\EA Desktop\\CEF\\*\\*\\BrowserCache\\Code Cache",
+    "%LOCALAPPDATA%\\Electronic Arts\\EA Desktop\\CEF\\*\\*\\BrowserCache\\GPUCache"
+  ],
+  "neverTouch": []
+}

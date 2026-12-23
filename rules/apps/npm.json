@@ -2,7 +2,9 @@
   "id": "npm",
   "name": "npm",
   "version": 1,
-  "match": { "installed": ["Node.js"], "process": ["node"] },
-  "caches": ["%LOCALAPPDATA%\\npm-cache\\_cacache"],
+  "match": { "installed": ["Node.js"], "process": ["node"], "script": ["npm-cli.js"] },
+  "caches": [
+    "%LOCALAPPDATA%\\npm-cache\\_cacache"
+  ],
   "neverTouch": []
 }

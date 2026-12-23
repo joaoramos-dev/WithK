@@ -1,5 +1,6 @@
 using WithK.Application.Abstractions;
 using WithK.Application.Pipeline.Context;
+using WithK.Domain.Classification;
 using WithK.Domain.Cleanup;
 using WithK.Domain.Files;
 using WithK.Domain.Fingerprinting;
@@ -12,9 +13,12 @@ namespace WithK.Application.Cleanup;
 /// </summary>
 internal sealed class RemovalCheck(IFileHolder holder, PreparedContext context, AnalysisScope scope)
 {
-    /// <summary>A aplicação dona da regra está aberta agora.</summary>
-    public bool IsOwnerRunning(string? catalogRuleId) =>
-        catalogRuleId is not null && context.Policy.FindRule(catalogRuleId)?.IsRunning(context.System) == true;
+    /// <summary>A aplicação dona da regra está aberta agora, ou um programa aberto usa a pasta do item.</summary>
+    public bool IsOwnerRunning(ItemFacts facts) =>
+        (facts.Verdict.CatalogRuleId is { } id && context.Policy.FindRule(id)?.IsRunning(context.System) == true)
+        || (facts.IsFromCatalog && context.Policy.IsUsedByProcess(facts.Path))
+        // A sugestão valeu porque os navegadores abertos foram conferidos: sem poder repetir isso, a pasta fica.
+        || (facts.IsThrowawayProfile && !context.Policy.BrowserFoldersKnown);
 
     /// <summary>Condições que dependem só do caminho.</summary>
     /// <param name="catalogRuleId">Regra que liberou o item na análise; precisa ser a mesma agora.</param>

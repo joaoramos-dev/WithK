@@ -1,0 +1,19 @@
+{
+  "id": "epic-games",
+  "name": "Epic Games Launcher",
+  "version": 1,
+  "match": { "installed": ["Epic Games Launcher"], "process": ["EpicGamesLauncher", "EpicWebHelper", "EOSOverlayRenderer-Win64-Shipping"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\com.epicgames.eglv2\\EBWebView\\*\\Cache",
+    "%LOCALAPPDATA%\\com.epicgames.eglv2\\EBWebView\\*\\Code Cache",
+    "%LOCALAPPDATA%\\com.epicgames.eglv2\\EBWebView\\*\\GPUCache",
+    "%LOCALAPPDATA%\\Epic Games\\EOSOverlay\\BrowserCache\\Cache",
+    "%LOCALAPPDATA%\\Epic Games\\EOSOverlay\\BrowserCache\\Code Cache",
+    "%LOCALAPPDATA%\\Epic Games\\EOSOverlay\\BrowserCache\\GPUCache",
+    "%LOCALAPPDATA%\\Epic Games\\EOSOverlay\\BrowserCache\\*\\*\\Cache",
+    "%LOCALAPPDATA%\\Epic Games\\EOSOverlay\\BrowserCache\\*\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Epic Games\\EOSOverlay\\BrowserCache\\*\\*\\GPUCache"
+  ],
+  "neverTouch": []
+}

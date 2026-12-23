@@ -14,6 +14,7 @@ internal static partial class NativeSystem
     private const uint ShareAll = 0x7;
     private const uint OpenExisting = 3;
     private const uint FlagsBackupNoRecall = 0x0200_0000 | 0x0010_0000;
+    private const int ProcessCommandLineInformation = 60;
     private const int MaxPathChars = 32_768;
 
     /// <summary>Pasta conhecida do usuário atual, ou null. Não cria a pasta.</summary>
@@ -41,6 +42,40 @@ internal static partial class NativeSystem
         return QueryFullProcessImageName(handle, 0, buffer, ref size) ? new string(buffer, 0, (int)size) : null;
     }
 
+    /// <summary>Argumentos de um processo, com o programa em primeiro lugar, ou null se o Windows negar o acesso.</summary>
+    internal static unsafe string[]? ProcessArguments(int processId)
+    {
+        using var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle.IsInvalid)
+            return null;
+        _ = NtQueryInformationProcess(handle, ProcessCommandLineInformation, null, 0, out var size);
+        if (size is < 16 or > 1024 * 1024)
+            return null;
+        // Aponta para dentro do próprio bloco: precisa ficar fixo enquanto é lido.
+        var buffer = GC.AllocateUninitializedArray<byte>(size, pinned: true);
+        fixed (byte* start = buffer)
+        {
+            if (NtQueryInformationProcess(handle, ProcessCommandLineInformation, start, size, out _) != 0)
+                return null;
+            // UNICODE_STRING: tamanho em bytes (2), capacidade (2), alinhamento (4) e o endereço do texto (8).
+            var length = *(ushort*)start;
+            var text = *(char**)(start + 8);
+            if (length == 0 || (byte*)text < start || (byte*)text + length > start + size)
+                return null;
+            var arguments = CommandLineToArgv(new string(text, 0, length / 2), out var count);
+            if (arguments == IntPtr.Zero)
+                return null;
+            try
+            {
+                return [.. Enumerable.Range(0, count).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(arguments, i * IntPtr.Size)) ?? "")];
+            }
+            finally
+            {
+                LocalFree(arguments);
+            }
+        }
+    }
+
     /// <summary>
     /// Caminho real de um arquivo ou pasta: expande nomes curtos (8.3) e resolve junctions. Null se não abrir.
     /// Pede só os atributos e nunca aciona download. Caminhos de rede não são abertos (poderiam travar a análise).
@@ -61,6 +96,15 @@ internal static partial class NativeSystem
             return @"\\" + result[8..];
         return result.StartsWith(@"\\?\", StringComparison.Ordinal) ? result[4..] : result;
     }
+
+    [LibraryImport("ntdll.dll")]
+    private static unsafe partial int NtQueryInformationProcess(SafeProcessHandle process, int kind, byte* buffer, int size, out int needed);
+
+    [LibraryImport("shell32.dll", EntryPoint = "CommandLineToArgvW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial IntPtr CommandLineToArgv(string commandLine, out int count);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial IntPtr LocalFree(IntPtr memory);
 
     [LibraryImport("shell32.dll")]
     private static partial int SHGetKnownFolderPath(in Guid id, uint flags, IntPtr token, out IntPtr path);

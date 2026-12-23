@@ -26,7 +26,8 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 ## O que ele encontra
 
 - Temporários e resíduos, como instaladores antigos e despejos de memória
-- Caches de aplicações conhecidas, como Chrome, Edge, Firefox, Discord, Spotify, Teams, VS Code, npm, NuGet, pip e Yarn
+- Caches de aplicações conhecidas, como Chrome, Edge, Opera GX, Discord, Spotify, Steam, Battle.net, VS Code, npm, NuGet e pip
+- Perfis descartáveis que ferramentas de automação de navegador esquecem na pasta temporária, se nenhum programa os usa
 - Caches de aplicações que não foram encontradas no computador
 - Arquivos duplicados, confirmados pelo conteúdo (SHA-256)
 - Arquivos volumosos e pastas sem atividade há muito tempo

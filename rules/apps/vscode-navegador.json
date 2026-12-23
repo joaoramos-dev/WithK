@@ -1,0 +1,13 @@
+{
+  "id": "vscode-navegador",
+  "name": "Visual Studio Code",
+  "version": 1,
+  "match": { "installed": ["Microsoft Visual Studio Code"], "process": ["Code"] },
+  "reviewFirst": true,
+  "caches": [
+    "%APPDATA%\\Code\\Partitions\\*\\Cache",
+    "%APPDATA%\\Code\\Partitions\\*\\Code Cache",
+    "%APPDATA%\\Code\\Partitions\\*\\GPUCache"
+  ],
+  "neverTouch": ["%APPDATA%\\Code\\Partitions\\*\\Network"]
+}

@@ -100,9 +100,13 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 Stamp = m.Stamp,
                 ActivityUtc = m.NewestActivityUtc,
                 IsTemporaryArea = temporary,
-                OwnerRunning = OwnerRunning(m.Verdict),
+                IsThrowawayProfile = temporary && m.IsFolder && context.Policy.BrowserFoldersKnown && ThrowawayProfiles.IsMatch(Path.GetFileName(m.Path)),
+                IsDiagnostics = RuleOf(m.Verdict)?.Diagnostics == true,
+                IsReviewFirst = RuleOf(m.Verdict)?.ReviewFirst == true,
+                FolderInUse = context.Policy.IsUsedByProcess(m.Path),
+                OwnerRunning = OwnerRunning(m.Verdict) || context.Policy.IsUsedByProcess(m.Path),
                 OwnerProcessesKnown = RuleOf(m.Verdict)?.Match.Processes.Count > 0,
-                FileKind = m.IsFolder ? FileKind.Other : FileKinds.Of(Path.GetFileName(m.Path)),
+                FileKind = RuleOf(m.Verdict)?.Diagnostics == true ? FileKind.Dump : m.IsFolder ? FileKind.Other : FileKinds.Of(Path.GetFileName(m.Path)),
             };
             Add(facts, m.EligibleBytes, i => i with { FileCount = m.EligibleFiles, ProtectedFileCount = m.ProtectedFiles });
         }

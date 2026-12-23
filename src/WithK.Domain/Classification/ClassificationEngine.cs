@@ -23,10 +23,10 @@ public static partial class ClassificationEngine
     [
         (ItemCategory.AbandonedFolder, Confidence.Low, (f, e) => f.Kind == ItemKind.Folder && Has(e, EvidenceCodes.Old, EvidenceCodes.NoOwner)),
         (ItemCategory.Temporary, Confidence.High, (f, e) => f.IsTemporaryArea && e.Contains(EvidenceCodes.CatalogRule) && IsIdle(e)),
-        (ItemCategory.Cache, Confidence.High, (f, e) => !f.IsTemporaryArea && Has(e, EvidenceCodes.CatalogRule, EvidenceCodes.AppRecognized)),
-        (ItemCategory.Orphan, Confidence.Moderate, (_, e) => Has(e, EvidenceCodes.CatalogRule, EvidenceCodes.AppNotFound)),
-        (ItemCategory.Residue, Confidence.Moderate, (_, e) => e.Contains(EvidenceCodes.Kind)
-            && (e.Contains(EvidenceCodes.Downloads) || IsIdle(e))),
+        (ItemCategory.Cache, Confidence.High, (f, e) => !f.IsTemporaryArea && !f.IsDiagnostics && Has(e, EvidenceCodes.CatalogRule, EvidenceCodes.AppRecognized)),
+        (ItemCategory.Orphan, Confidence.Moderate, (f, e) => !f.IsDiagnostics && Has(e, EvidenceCodes.CatalogRule, EvidenceCodes.AppNotFound)),
+        (ItemCategory.Residue, Confidence.Moderate, (f, e) => e.Contains(EvidenceCodes.Kind)
+            && (f.IsDiagnostics || e.Contains(EvidenceCodes.Downloads) || IsIdle(e))),
         (ItemCategory.Duplicate, Confidence.Moderate, (_, e) => Has(e, EvidenceCodes.SameContent, EvidenceCodes.OwnSpace)),
         (ItemCategory.Old, Confidence.Low, (_, e) => Has(e, EvidenceCodes.Old, EvidenceCodes.FolderOld)),
         (ItemCategory.Large, Confidence.Low, (_, e) => e.Contains(EvidenceCodes.Large)
@@ -48,6 +48,8 @@ public static partial class ClassificationEngine
         if (category == ItemCategory.Duplicate
             && (facts.IsReferenceCopy || !(codes.Contains(EvidenceCodes.CopyName) || codes.Contains(EvidenceCodes.Downloads))))
             maximum = Confidence.Low;
+        if (facts.IsReviewFirst && maximum > Confidence.Moderate)
+            maximum = Confidence.Moderate;
         return new Classification(category, [.. matches.Skip(1).Select(m => m.Category)], evidence, maximum);
     }
 
@@ -67,19 +69,25 @@ public static partial class ClassificationEngine
         {
             Add(EvidenceCodes.CatalogRule, EvidenceFamily.Rule, f.IsTemporaryArea
                 ? "Está na pasta de arquivos temporários do usuário."
+                : f.IsDiagnostics ? $"Está em uma pasta de registros de falhas de {f.Verdict.OwnerApp}."
                 : $"Está em uma pasta de cache conhecida de {f.Verdict.OwnerApp}.");
             if (f.IsOrphanCache)
                 Add(EvidenceCodes.AppNotFound, EvidenceFamily.Association, $"{f.Verdict.OwnerApp} não foi encontrado neste sistema.");
+            else if (f.IsDiagnostics)
+                Add(EvidenceCodes.AppRecognized, EvidenceFamily.Association, $"{f.Verdict.OwnerApp} foi reconhecido e não depende destes registros para funcionar.");
             else if (!f.IsTemporaryArea)
                 Add(EvidenceCodes.AppRecognized, EvidenceFamily.Association, $"{f.Verdict.OwnerApp} foi reconhecido e recria este conteúdo quando precisa.");
         }
 
+        if (f.IsThrowawayProfile)
+            Add(EvidenceCodes.Throwaway, EvidenceFamily.Name, "Perfil descartável de navegador, criado por uma ferramenta de automação.");
+
         var age = now - f.ActivityUtc; // negativo se a data for futura ou inválida
-        var idle = f.IsTemporaryArea ? t.RecentTemporary : t.Recent;
+        var idle = f.IsThrowawayProfile ? t.RecentThrowaway : f.IsTemporaryArea ? t.RecentTemporary : t.Recent;
         if (age >= t.Old)
             Add(EvidenceCodes.Old, EvidenceFamily.Activity, $"Sem criação ou modificação há {age.TotalDays:0} dias.");
         else if (age >= idle)
-            Add(EvidenceCodes.Idle, EvidenceFamily.Activity, $"Sem atividade há mais de {idle.TotalDays:0} dias.");
+            Add(EvidenceCodes.Idle, EvidenceFamily.Activity, idle.TotalDays <= 1 ? "Sem atividade há mais de 1 dia." : $"Sem atividade há mais de {idle.TotalDays:0} dias.");
         if (f.FolderActivityUtc is { } folder && now - folder >= t.Old)
             Add(EvidenceCodes.FolderOld, EvidenceFamily.Surroundings, $"Os outros arquivos da pasta também não mudam há mais de {t.Old.TotalDays:0} dias.");
 

@@ -1,0 +1,13 @@
+{
+  "id": "outlook-novo",
+  "name": "Outlook (novo)",
+  "version": 1,
+  "match": { "package": ["Microsoft.OutlookForWindows_8wekyb3d8bbwe"], "process": ["olk"] },
+  "reviewFirst": true,
+  "caches": [
+    "%LOCALAPPDATA%\\Microsoft\\Olk\\EBWebView\\*\\Cache",
+    "%LOCALAPPDATA%\\Microsoft\\Olk\\EBWebView\\*\\Code Cache",
+    "%LOCALAPPDATA%\\Microsoft\\Olk\\EBWebView\\*\\GPUCache"
+  ],
+  "neverTouch": ["%LOCALAPPDATA%\\Microsoft\\Olk\\EBWebView\\*\\Network"]
+}
