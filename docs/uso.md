@@ -2,7 +2,7 @@
 
 ## Abrir
 
-Baixe o `WithK.exe`, coloque-o em uma pasta sua e abra. Não há instalação, e ele não precisa de administrador nem de internet. Funciona em Windows 10 e 11 de 64 bits e foi testado só no Windows 11.
+Baixe o `WithK.exe` em [Releases](https://github.com/joaoramos-dev/WithK/releases), coloque-o em uma pasta sua e abra. Não há instalação, e ele não precisa de administrador nem de internet. Funciona em Windows 10 e 11 de 64 bits e foi testado só no Windows 11.
 
 - **Aviso de programa desconhecido.** O programa ainda não tem assinatura digital, então o Windows pode avisar ao abrir. Antes de seguir, confira se o arquivo é o original:
 

@@ -68,7 +68,7 @@ Modificados:
 1. **Para quem é a versão 1.0**: uso próprio e pessoas próximas, sem assinatura digital por enquanto. Em outros computadores, o Windows deve mostrar um aviso de programa desconhecido, e alguns podem bloquear.
 2. **.NET**: vai dentro do programa. As correções de segurança do .NET só chegam com uma versão nova do WithK.
 3. **Formato**: um único `WithK.exe`, sem instalador e sem Inno Setup. Se o antivírus acusasse algo ou a abertura passasse de 3 s, a saída seria um ZIP; nenhum dos dois aconteceu.
-4. **GitHub**: o `.exe` entra como anexo da versão, em Releases, e não no meio do código. Criar o repositório, escolher se é público e publicar dependem do seu OK.
+4. **GitHub**: o `.exe` entra como anexo da versão, em Releases, e não no meio do código. O repositório será público, por escolha sua. Criá-lo e publicar dependem do seu OK final.
 
 Para divulgação ao público em geral, valeria rever as decisões 1 e 3. Segundo a Microsoft, um certificado OV custa de US$ 150 a 300 por ano e os avisos continuam até o programa ganhar reputação; a Microsoft Store assina de graça, mas exige outro formato de pacote.
 
