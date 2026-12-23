@@ -31,6 +31,8 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
     private readonly RemovalPlanner _planner;
     private readonly RemovalExecutor _executor;
     private readonly OperationRecovery _recovery;
+    private readonly QuarantineCatalog _catalog;
+    private readonly PurgeViewModel _purge;
     private readonly AnalysisSession _session;
     private readonly SelectionViewModel _selection;
     private readonly ILastAnalysisStore _store;
@@ -43,7 +45,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsReview), nameof(IsResult), nameof(HasUndo), nameof(IsMoving), nameof(HasTotal), nameof(Heading), nameof(CanGoBack), nameof(NeedsLowConfidence), nameof(ConfirmText))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand), nameof(CancelCommand), nameof(UndoCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmCommand), nameof(CancelCommand), nameof(UndoCommand), nameof(ReviewPurgeCommand))]
     private RemovalStage _stage;
 
     [ObservableProperty]
@@ -80,16 +82,16 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Heading), nameof(HasUndo))]
-    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand), nameof(ReviewPurgeCommand))]
     private OperationRecord? _record;
 
     public RemovalViewModel(
-        RemovalPlanner planner, RemovalExecutor executor, OperationRecovery recovery, AnalysisSession session, SelectionViewModel selection,
+        RemovalPlanner planner, RemovalExecutor executor, OperationRecovery recovery, QuarantineCatalog catalog, PurgeViewModel purge, AnalysisSession session, SelectionViewModel selection,
         ILastAnalysisStore store, IClock clock, ILogger<RemovalViewModel> logger)
         : base(PageKey.Removal, "Remoção")
     {
         ArgumentNullException.ThrowIfNull(session);
-        (_planner, _executor, _recovery, _session, _selection, _store, _clock, _logger) = (planner, executor, recovery, session, selection, store, clock, logger);
+        (_planner, _executor, _recovery, _catalog, _purge, _session, _selection, _store, _clock, _logger) = (planner, executor, recovery, catalog, purge, session, selection, store, clock, logger);
         // Uma análise nova invalida a revisão da anterior.
         session.Changed += (_, _) =>
         {
@@ -100,6 +102,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         {
             ConfirmCommand.NotifyCanExecuteChanged();
             UndoCommand.NotifyCanExecuteChanged();
+            ReviewPurgeCommand.NotifyCanExecuteChanged();
         };
     }
 
@@ -245,6 +248,39 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
             await (_running = RestoreAsync(record));
     }
 
+    /// <summary>
+    /// Abre a revisão da exclusão definitiva só com o que esta operação ainda guarda. Nada é excluído aqui: a confirmação
+    /// é a de lá, a mesma de quem chega pelo Histórico.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private async Task ReviewPurgeAsync()
+    {
+        if (!CanUndo() || Record is not { } record)
+            return;
+        Message = "";
+        try
+        {
+            var contents = await Task.Run(() => _catalog.LoadAsync());
+            // Enquanto a quarentena era conferida, o usuário pode ter desfeito a operação ou saído daqui.
+            if (!CanUndo() || Record != record || !IsCurrent)
+                return;
+            var items = contents.Items.Where(i => string.Equals(i.OperationId, record.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (items.Count == 0)
+            {
+                Message = "Os arquivos desta operação não foram encontrados na quarentena. Veja o Histórico.";
+                return;
+            }
+            var review = _purge.ReviewAsync(items);
+            NavigateTo(PageKey.Purge);
+            await review;
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            AppLog.OperationFailed(_logger, ex);
+            Message = "Não foi possível conferir a quarentena: " + ex.Message;
+        }
+    }
+
     [RelayCommand]
     private void Back() => NavigateTo(Origin);
 
@@ -274,7 +310,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
             Summary = plan.Items.Count == 0
                 ? "Nenhum dos itens marcados passou na última conferência. Veja o motivo de cada um."
                 : $"{Formatting.Count(plan.Items.Count, "item", "itens")}, {Formatting.Count(plan.FileCount, "arquivo", "arquivos")}, {Formatting.Size(plan.Bytes)}.";
-            Notice = plan.Items.Count == 0 ? "" : QuarantineNotice(plan.Items.Select(i => i.Item.Path));
+            Notice = plan.Items.Count == 0 ? "" : QuarantineNotice(plan.Items.Select(i => i.Item.Path), "em Histórico");
             Stage = RemovalStage.Review;
         }
         catch (OperationCanceledException)
@@ -388,14 +424,14 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         if (record.Entries.Count(e => e.State == EntryState.NotMoved) is > 0 and var kept)
             parts.Add(Formatting.Count(kept, "arquivo não saiu do lugar", "arquivos não saíram do lugar"));
         Summary = (parts.Count == 0 ? "Nenhum arquivo foi movido" : string.Join("  ·  ", parts)) + $". Operação de {Formatting.DateAndTime(record.StartedUtc)}.";
-        Notice = inside.Count > 0 ? QuarantineNotice(inside.Select(e => e.Source)) : "";
+        Notice = inside.Count > 0 ? QuarantineNotice(inside.Select(e => e.Source), "aqui ou em Histórico") : "";
         Stage = RemovalStage.Result;
     }
 
-    private static string QuarantineNotice(IEnumerable<string> paths)
+    private static string QuarantineNotice(IEnumerable<string> paths, string where)
     {
         var folders = paths.Select(p => Path.GetPathRoot(p)!).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).Select(r => r + ".withk");
-        return $"A quarentena não libera espaço: os arquivos ficam guardados em {string.Join(" e ", folders)}, no mesmo disco, e podem voltar ao local de origem. Para liberar o espaço, exclua-os para sempre em Histórico, quando tiver certeza de que não fazem falta.";
+        return $"A quarentena não libera espaço: os arquivos ficam guardados em {string.Join(" e ", folders)}, no mesmo disco, e podem voltar ao local de origem. Para liberar o espaço, exclua-os para sempre {where}, quando tiver certeza de que não fazem falta.";
     }
 
     private void Begin(RemovalStage stage)

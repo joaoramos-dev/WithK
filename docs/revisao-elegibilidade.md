@@ -29,3 +29,9 @@ A cobertura da análise e a leitura da lista de aplicações foram conferidas e 
 ## Resultado
 
 Mesma unidade, mesma medição, sem a busca de duplicados: de 1,95 GB para **19,38 GB** sugeridos. Os 4 perfis em uso não foram sugeridos, e nenhum item das regras novas ficou em confiança alta. Caches de programas abertos (Opera GX, Steam, Edge, Spotify e outros) continuaram de fora.
+
+## Depois da 1.2.0
+
+- **Perfis descartáveis têm um grupo seguro próprio.** Só entram perfis de confiança moderada, parados há mais de 24 horas e fora da lista de pastas que os navegadores abertos usam. A análise não procura arquivos abertos dentro deles. A revisão confere cada arquivo antes de liberar a confirmação.
+- **A lista abre pelo que pode sair**, e não mais pelos maiores itens. Dentro de cada recomendação, a ordem continua do maior para o menor.
+- **Programas são conferidos também no meio de uma pasta.** Se a aplicação abrir durante a operação, o WithK percebe em até 30 segundos, no próximo arquivo, e o resto da pasta fica no lugar. O que já saiu pode ser desfeito.

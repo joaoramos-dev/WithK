@@ -5,6 +5,7 @@ using WithK.Application.Cleanup;
 using WithK.Domain.Classification;
 using WithK.Domain.Cleanup;
 using WithK.Domain.Protection;
+using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 using WithK.Infrastructure.Cleanup;
 using WithK.TestKit;
@@ -148,6 +149,22 @@ public sealed class RemovalTests(Xunit.Abstractions.ITestOutputHelper output) : 
     }
 
     [Fact]
+    public async Task App_that_opens_in_the_middle_of_a_folder_keeps_the_rest()
+    {
+        await Ready();
+        var plan = await _rig.PlanAsync(Cache);
+        Assert.True(plan.FileCount >= 2);
+        _rig.ContextValidity = TimeSpan.Zero;
+        _rig.OnMove = _ => _rig.Computer = _rig.Computer with { Processes = [new RunningProcess("app", null)] };
+
+        var record = await _rig.ExecuteAsync(plan);
+
+        Assert.Equal(EntryState.Moved, record.Entries[0].State);
+        Assert.All(record.Entries.Skip(1), e => Assert.Equal((EntryState.NotMoved, RemovalRefusal.OwnerRunning), (e.State, e.Reason)));
+        Assert.True(record.CanRestore);
+    }
+
+    [Fact]
     public async Task Throwaway_profile_leaves_only_while_no_browser_uses_it()
     {
         const string profile = @"Local\Temp\puppeteer_dev_chrome_profile-0PicF7";
@@ -155,6 +172,7 @@ public sealed class RemovalTests(Xunit.Abstractions.ITestOutputHelper output) : 
         _rig.File(profile + @"\Default\Cache\data_2", 5000, age: 2, fill: 2);
         await _rig.AnalyzeAsync();
         Assert.Equal(Confidence.Moderate, _rig.Item(profile).Confidence);
+        Assert.Equal([_rig.Item(profile)], SafeGroups.Of(_rig.Report.Items).Single(g => g.Kind == SafeGroupKind.ThrowawayProfiles).Items);
         var closed = _rig.Computer;
         var plan = await _rig.PlanAsync(profile);
         Assert.Equal(2, plan.FileCount);

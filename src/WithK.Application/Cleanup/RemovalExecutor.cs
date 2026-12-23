@@ -21,8 +21,8 @@ public sealed class RemovalExecutor(ContextStage context, IFileHolder holder, IQ
     private readonly IOperationJournal _journal = journal;
     private readonly IClock _clock = clock;
 
-    /// <summary>Em operações longas, programas podem abrir no meio: a foto do sistema é refeita.</summary>
-    private static readonly TimeSpan ContextValidity = TimeSpan.FromSeconds(30);
+    /// <summary>Em operações longas, programas podem abrir no meio, até de uma mesma pasta: a foto do sistema é refeita.</summary>
+    public TimeSpan ContextValidity { get; init; } = TimeSpan.FromSeconds(30);
 
     /// <exception cref="InvalidOperationException">Confirmação já usada ou vencida, ou outra operação em andamento.</exception>
     public Task<OperationRecord> ExecuteAsync(RemovalApproval approval, IProgress<OperationProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -95,12 +95,7 @@ public sealed class RemovalExecutor(ContextStage context, IFileHolder holder, IQ
         private async Task ItemAsync(PlannedItem item, CancellationToken ct)
         {
             RemovalRefusal? blocked = null;
-            if (_fatal is null && !ct.IsCancellationRequested)
-            {
-                await RefreshContextAsync().ConfigureAwait(false);
-                if (_check!.IsOwnerRunning(item.Item.Facts))
-                    blocked = RemovalRefusal.OwnerRunning;
-            }
+            RemovalCheck? seen = null;
             // Quem apagar da quarentena mais tarde precisa saber se este era um duplicado e onde estão as outras cópias.
             string[] copies = item.Item.DuplicateGroup is null ? [] : [.. item.Copies.Select(c => c.Path)];
             foreach (var file in item.Files)
@@ -108,6 +103,14 @@ public sealed class RemovalExecutor(ContextStage context, IFileHolder holder, IQ
                 var number = _entries.Count + 1;
                 var entry = new OperationEntry(number, item.Item.Path, file.Path, null, null, file.Stamp, EntryState.NotMoved, Copies: copies);
                 Report(file.Path);
+                if (_fatal is null && blocked is null && !ct.IsCancellationRequested)
+                {
+                    await RefreshContextAsync().ConfigureAwait(false);
+                    // Uma vez por foto: com a mesma, a resposta seria igual para todos os arquivos do item.
+                    if (_check != seen && _check!.IsOwnerRunning(item.Item.Facts))
+                        blocked = RemovalRefusal.OwnerRunning;
+                    seen = _check;
+                }
                 var refusal = _fatal ?? blocked ?? (ct.IsCancellationRequested ? RemovalRefusal.NotReached : null);
                 if (refusal is not null)
                     Refuse(entry, _fatal is null ? refusal.Value : RemovalRefusal.NotReached);
@@ -232,7 +235,7 @@ public sealed class RemovalExecutor(ContextStage context, IFileHolder holder, IQ
 
         private async Task RefreshContextAsync()
         {
-            if (_check is not null && _contextAge.Elapsed < ContextValidity)
+            if (_check is not null && _contextAge.Elapsed < owner.ContextValidity)
                 return;
             _check = new RemovalCheck(owner._holder, await owner._context.PrepareAsync(plan.Scope.CloudDirectories).ConfigureAwait(false), plan.Scope);
             _contextAge.Restart();

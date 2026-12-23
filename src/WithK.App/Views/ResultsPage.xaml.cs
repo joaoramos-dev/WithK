@@ -64,7 +64,7 @@ public partial class ResultsPage : UserControl
         ActionWidth = room ? new GridLength(112) : new GridLength(0);
         // Só cabe o símbolo: o nome da confiança continua nos detalhes.
         ConfidenceWidth = new GridLength(room ? 96 : 20);
-        ConfidenceHeader.Visibility = room ? Visibility.Visible : Visibility.Hidden;
+        ConfidenceHeader.Visibility = ActionHeader.Visibility = room ? Visibility.Visible : Visibility.Hidden;
     }
 
     /// <summary>Espaço marca a linha com foco. Clicar ou navegar só abre os detalhes.</summary>

@@ -17,7 +17,7 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 3. **Revise e confirme.** Você marca o que pode sair e confere a lista antes de qualquer mudança.
 4. **Mude de ideia, se quiser.** Os arquivos vão para uma quarentena, de onde podem voltar ao local de origem.
 
-> **Mover para a quarentena não libera espaço.** Os arquivos continuam no mesmo disco. O espaço só volta quando você os exclui para sempre, no Histórico, com outra confirmação. Essa exclusão não pode ser desfeita.
+> **Mover para a quarentena não libera espaço.** Os arquivos continuam no mesmo disco. O espaço só volta quando você os exclui para sempre, no fim da operação ou no Histórico, com outra confirmação. Essa exclusão não pode ser desfeita.
 
 | Por que um item foi sugerido | Revisão antes de mover |
 |---|---|

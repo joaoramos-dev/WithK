@@ -11,6 +11,9 @@ namespace WithK.App.ViewModels;
 
 public enum ResultSort
 {
+    /// <summary>O que pode sair primeiro e, em cada recomendação, do maior para o menor.</summary>
+    Recommendation,
+
     Size,
     Name,
     Confidence,
@@ -73,7 +76,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     private IReadOnlyList<FilterOption<ItemCategory>> _categories = [];
 
     [ObservableProperty]
-    private ResultSort _sort = ResultSort.Size;
+    private ResultSort _sort = ResultSort.Recommendation;
 
     [ObservableProperty]
     private bool _descending = true;
@@ -191,7 +194,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     [RelayCommand]
     private void SortBy(ResultSort sort)
     {
-        // Na primeira vez, o mais útil primeiro: maiores, mais confiáveis, ou nomes de A a Z.
+        // Na primeira vez, o mais útil primeiro: o que pode sair, maiores, mais confiáveis, ou nomes de A a Z.
         Descending = Sort == sort ? !Descending : sort != ResultSort.Name;
         Sort = sort;
         Refresh();
@@ -299,7 +302,7 @@ public sealed partial class ResultsViewModel : PageViewModel
             && i.Path.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Nenhum filtro e a ordem original: a lista já vem pronta da análise.</summary>
-    private bool IsUnfiltered => !OnlyMarked && !ShowProtected && _category is null && _action is null && Sort == ResultSort.Size && Descending && string.IsNullOrWhiteSpace(Search);
+    private bool IsUnfiltered => !OnlyMarked && !ShowProtected && _category is null && _action is null && Sort == ResultSort.Recommendation && Descending && string.IsNullOrWhiteSpace(Search);
 
     private void Refresh()
     {
@@ -307,6 +310,8 @@ public sealed partial class ResultsViewModel : PageViewModel
         // A origem já vem do maior para o menor, e OrderBy mantém essa ordem entre iguais.
         var ordered = (Sort, Descending) switch
         {
+            (ResultSort.Recommendation, true) => filtered.OrderByDescending(i => i.Action),
+            (ResultSort.Recommendation, false) => filtered.OrderBy(i => i.Action),
             (ResultSort.Name, false) => filtered.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase),
             (ResultSort.Name, true) => filtered.OrderByDescending(i => i.Name, StringComparer.CurrentCultureIgnoreCase),
             (ResultSort.Confidence, true) => filtered.OrderByDescending(i => i.ConfidenceLevel),

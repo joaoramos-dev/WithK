@@ -26,6 +26,13 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="SortIcon.Recommendation" TargetType="Path" BasedOn="{StaticResource SortIcon}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Sort}" Value="{x:Static vm:ResultSort.Recommendation}">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="SortIcon.Confidence" TargetType="Path" BasedOn="{StaticResource SortIcon}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Sort}" Value="{x:Static vm:ResultSort.Confidence}">
@@ -128,7 +135,12 @@
                             <Path Style="{StaticResource SortIcon.Name}" />
                         </StackPanel>
                     </Button>
-                    <TextBlock Grid.Column="2" Text="Recomendação" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                    <Button x:Name="ActionHeader" Grid.Column="2" Style="{StaticResource Button.Header}" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="{x:Static vm:ResultSort.Recommendation}" AutomationProperties.Name="Ordenar por recomendação">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Recomendação" />
+                            <Path Style="{StaticResource SortIcon.Recommendation}" />
+                        </StackPanel>
+                    </Button>
                     <TextBlock Grid.Column="3" Text="Motivo" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="4" Text="Categoria" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
                     <Button x:Name="ConfidenceHeader" Grid.Column="5" Style="{StaticResource Button.Header}" HorizontalAlignment="Left" Command="{Binding SortByCommand}" CommandParameter="{x:Static vm:ResultSort.Confidence}" AutomationProperties.Name="Ordenar por confiança">

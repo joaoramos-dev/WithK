@@ -1,4 +1,5 @@
 using WithK.Domain.Classification;
+using WithK.Domain.Files;
 using WithK.Domain.Recommendations;
 using WithK.Domain.Risk;
 
@@ -21,6 +22,27 @@ public class SafeGroupsTests
         Assert.Equal([recent], Group(SafeGroupKind.ClosedAppCaches, recent, idle));
         Assert.Equal([idle], Group(SafeGroupKind.HighConfidence, recent, idle));
         Assert.Equal(1000, SafeGroups.Of([recent])[1].Bytes);
+    }
+
+    [Fact]
+    public void Only_idle_throwaway_profiles_that_nothing_uses_are_grouped()
+    {
+        static ClassifiedItem Profile(Func<ItemFacts, ItemFacts>? change = null, params RiskFactor[] risks)
+        {
+            var item = Items.Make(ItemCategory.Temporary, Confidence.Moderate, kind: ItemKind.TemporaryFolder, catalog: true, risks: [.. risks, Items.Risk(RiskCodes.UsageUnverified, RiskLevel.Medium)]);
+            var facts = item.Facts with { Usage = FileUsage.NotChecked, IsTemporaryArea = true, IsThrowawayProfile = true };
+            return item with { Facts = change?.Invoke(facts) ?? facts };
+        }
+
+        var idle = Profile(risks: Recent);
+        Assert.Equal([idle], Group(SafeGroupKind.ThrowawayProfiles,
+            idle,
+            Profile(f => f with { IsThrowawayProfile = false }, Recent),
+            Profile(f => f with { FolderInUse = true }, Recent),
+            Profile(f => f with { OwnerRunning = true }, Recent),
+            Profile(f => f with { Usage = FileUsage.Unknown }, Recent),
+            Profile(risks: [Recent, Items.Risk(RiskCodes.InProject, RiskLevel.High)])));
+        Assert.Empty(Group(SafeGroupKind.ClosedAppCaches, idle));
     }
 
     [Fact]

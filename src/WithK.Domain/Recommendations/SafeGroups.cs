@@ -1,4 +1,5 @@
 using WithK.Domain.Classification;
+using WithK.Domain.Files;
 using WithK.Domain.Risk;
 
 namespace WithK.Domain.Recommendations;
@@ -9,6 +10,9 @@ public enum SafeGroupKind
 
     /// <summary>Caches verificados de aplicações reconhecidas e fechadas no momento da análise.</summary>
     ClosedAppCaches,
+
+    /// <summary>Perfis que ferramentas de automação esqueceram em %TEMP%, parados e sem uso por nenhum programa aberto.</summary>
+    ThrowawayProfiles,
 }
 
 public sealed record SafeGroup(SafeGroupKind Kind, IReadOnlyList<ClassifiedItem> Items)
@@ -30,6 +34,7 @@ public static class SafeGroups
         [
             new(SafeGroupKind.HighConfidence, [.. candidates.Where(i => i.Confidence == Confidence.High)]),
             new(SafeGroupKind.ClosedAppCaches, [.. candidates.Where(IsClosedAppCache)]),
+            new(SafeGroupKind.ThrowawayProfiles, [.. candidates.Where(IsThrowawayProfile)]),
         ];
     }
 
@@ -43,5 +48,17 @@ public static class SafeGroups
         i.Category == ItemCategory.Cache
         && i.Confidence == Confidence.Moderate
         && i.Facts is { OwnerProcessesKnown: true, OwnerRunning: false }
-        && i.Risks.All(r => r.Code is RiskCodes.RecentActivity or RiskCodes.RecentAccess);
+        && i.Risks.All(IsRecentUse);
+
+    /// <summary>
+    /// A análise não procura arquivos abertos dentro de uma pasta temporária, então todo perfil traz esse cuidado. Aqui
+    /// ele é aceito porque se sabe quais pastas os navegadores abertos usam, e a revisão confere cada arquivo.
+    /// </summary>
+    private static bool IsThrowawayProfile(ClassifiedItem i) =>
+        i.Category == ItemCategory.Temporary
+        && i.Confidence == Confidence.Moderate
+        && i.Facts is { IsThrowawayProfile: true, FolderInUse: false, OwnerRunning: false, Usage: FileUsage.NotChecked or FileUsage.Free }
+        && i.Risks.All(r => IsRecentUse(r) || r.Code == RiskCodes.UsageUnverified);
+
+    private static bool IsRecentUse(RiskFactor risk) => risk.Code is RiskCodes.RecentActivity or RiskCodes.RecentAccess;
 }

@@ -44,12 +44,14 @@ public sealed partial class SafeGroupViewModel(string title, string description,
     private static string TitleOf(SafeGroupKind kind) => kind switch
     {
         SafeGroupKind.HighConfidence => "Confiança alta",
+        SafeGroupKind.ThrowawayProfiles => "Perfis descartáveis de navegador",
         _ => "Caches de aplicações fechadas",
     };
 
     private static string DescriptionOf(SafeGroupKind kind) => kind switch
     {
         SafeGroupKind.HighConfidence => "Temporários parados e caches sem uso recente, em locais cobertos por regras verificadas.",
+        SafeGroupKind.ThrowawayProfiles => "Confiança moderada. Ferramentas de automação criaram estes perfis na pasta temporária e não os apagaram. Estão parados há mais de 1 dia, e nenhum navegador aberto os usa. A revisão confere se há arquivos abertos.",
         _ => "Confiança moderada. A aplicação foi reconhecida, estava fechada na hora da análise e recria o conteúdo. O único cuidado é o uso recente.",
     };
 }

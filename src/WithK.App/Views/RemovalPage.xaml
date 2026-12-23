@@ -32,7 +32,9 @@
                         Visibility="{Binding CanGoBack, Converter={StaticResource Visible}}" />
                 <Button x:Name="ConfirmButton" Style="{StaticResource Button.Primary}" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}"
                         Visibility="{Binding IsReview, Converter={StaticResource Visible}}" />
-                <Button Style="{StaticResource Button.Secondary}" Content="Desfazer: devolver ao local de origem" Command="{Binding UndoCommand}"
+                <Button Style="{StaticResource Button.Secondary}" Content="Desfazer: devolver ao local de origem" Command="{Binding UndoCommand}" Margin="0,0,8,0"
+                        Visibility="{Binding HasUndo, Converter={StaticResource Visible}}" />
+                <Button Style="{StaticResource Button.Danger}" Content="Excluir para sempre…" Command="{Binding ReviewPurgeCommand}" ToolTip="Abre uma revisão antes de excluir"
                         Visibility="{Binding HasUndo, Converter={StaticResource Visible}}" />
                 <Button x:Name="CancelButton" Style="{StaticResource Button.Secondary}" Content="{Binding CancelText}" Command="{Binding CancelCommand}"
                         Visibility="{Binding IsRunning, Converter={StaticResource Visible}}" />

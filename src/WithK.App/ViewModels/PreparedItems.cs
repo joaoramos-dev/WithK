@@ -16,7 +16,8 @@ public sealed class PreparedItems
         All = all;
         Marks = marks;
         Groups = SafeGroupViewModel.CreateAll(all);
-        Open = [.. all.Where(i => !i.IsBlocked)];
+        // OrderBy mantém a ordem entre iguais: dentro de cada recomendação, do maior para o menor.
+        Open = [.. all.Where(i => !i.IsBlocked).OrderByDescending(i => i.Action)];
         Categories = [.. all.Select(i => i.Item.Category).Distinct().Order()];
         // Os itens já vêm do maior para o menor.
         Priorities = [.. With(RecommendedAction.CanGo).Concat(With(RecommendedAction.Review)).Take(PriorityCount)];
@@ -27,7 +28,7 @@ public sealed class PreparedItems
     /// <summary>Do maior para o menor.</summary>
     public IReadOnlyList<ResultItemViewModel> All { get; }
 
-    /// <summary>Sem os protegidos e em uso: o que a lista mostra sem nenhum filtro.</summary>
+    /// <summary>Sem os protegidos e em uso, o que pode sair primeiro: o que a lista mostra sem nenhum filtro.</summary>
     public IReadOnlyList<ResultItemViewModel> Open { get; }
 
     public IReadOnlyList<SafeGroupViewModel> Groups { get; }

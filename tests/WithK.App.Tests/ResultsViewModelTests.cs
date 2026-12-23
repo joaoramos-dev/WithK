@@ -75,6 +75,15 @@ public class ResultsViewModelTests
     {
         var results = (await Analyzed()).Results;
         long[] Sizes() => [.. results.Items.Select(i => i.Item.Facts.SizeBytes)];
+        // Sem nenhum clique, o que pode sair vem antes, do maior para o menor em cada recomendação.
+        Assert.Equal(results.Items.OrderByDescending(i => i.Action).ThenByDescending(i => i.Item.Facts.SizeBytes), results.Items);
+        Assert.Equal(RecommendedAction.CanGo, results.Items[0].Action);
+        var first = results.Items;
+        results.SortByCommand.Execute(ResultSort.Recommendation);
+        Assert.Equal(results.Items.OrderBy(i => i.Action).ThenByDescending(i => i.Item.Facts.SizeBytes), results.Items);
+        results.SortByCommand.Execute(ResultSort.Recommendation);
+        Assert.Equal(first, results.Items);
+        results.SortByCommand.Execute(ResultSort.Size);
         Assert.Equal(Sizes().OrderDescending(), Sizes());
         results.SortByCommand.Execute(ResultSort.Size);
         Assert.Equal(Sizes().Order(), Sizes());

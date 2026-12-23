@@ -65,6 +65,35 @@ public class RemovalViewModelTests
     }
 
     [Fact]
+    public async Task Shortcut_only_opens_the_same_review_with_this_operation()
+    {
+        var shell = await Review();
+        Assert.False(shell.Removal.ReviewPurgeCommand.CanExecute(null));
+        await shell.Removal.ConfirmCommand.ExecuteAsync(null);
+        // Uma segunda operação: a primeira não pode entrar na revisão dela.
+        var other = shell.Session.Items.First(i => i.Action == Domain.Recommendations.RecommendedAction.Review && i.CanMark);
+        shell.Selection.ToggleCommand.Execute(other);
+        await shell.Results.ReviewCommand.ExecuteAsync(null);
+        await shell.Removal.ConfirmCommand.ExecuteAsync(null);
+
+        var opened = new List<PageKey>();
+        shell.Removal.NavigationRequested += (_, key) => opened.Add(key);
+        await shell.Removal.ReviewPurgeCommand.ExecuteAsync(null);
+        Assert.Empty(opened); // saiu da página enquanto a quarentena era conferida
+        shell.Removal.IsCurrent = true;
+        await shell.Removal.ReviewPurgeCommand.ExecuteAsync(null);
+
+        Assert.Equal([PageKey.Purge], opened);
+        Assert.Equal((PurgeStage.Review, "Excluir 1 item para sempre"), (shell.Purge.Stage, shell.Purge.ConfirmText));
+        Assert.Equal(other.Path, Assert.Single(shell.Purge.Rows, r => !r.IsHeader).Path);
+        Assert.False(shell.Purge.ConfirmCommand.CanExecute(null));
+        Assert.Equal(0, shell.System.Deletions);
+
+        await shell.Removal.UndoCommand.ExecuteAsync(null);
+        Assert.False(shell.Removal.ReviewPurgeCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Low_confidence_needs_its_own_confirmation()
     {
         var probe = new TestShell();

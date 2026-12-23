@@ -17,8 +17,8 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     {
         System = system ?? FakeSystem.Typical();
         Selection = new SelectionViewModel(Session);
-        Removal = new RemovalViewModel(System.CreatePlanner(), System.CreateExecutor(), System.CreateRecovery(), Session, Selection, this, System.Clock, NullLogger<RemovalViewModel>.Instance);
         Purge = new PurgeViewModel(System.CreatePurger(), Session, System.Clock, NullLogger<PurgeViewModel>.Instance);
+        Removal = new RemovalViewModel(System.CreatePlanner(), System.CreateExecutor(), System.CreateRecovery(), System.CreateCatalog(), Purge, Session, Selection, this, System.Clock, NullLogger<RemovalViewModel>.Instance);
         Quarantine = new QuarantineViewModel(System.CreateCatalog(), System.CreateRecovery(), Purge, Session, System.Clock, NullLogger<QuarantineViewModel>.Instance);
         History = new HistoryViewModel(Removal, Purge, Quarantine);
         Results = new ResultsViewModel(Session, Selection, Removal, this);

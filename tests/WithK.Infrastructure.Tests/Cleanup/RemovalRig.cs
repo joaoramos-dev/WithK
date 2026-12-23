@@ -123,8 +123,11 @@ internal sealed class RemovalRig : IDisposable, ISystemContextProvider, IAppRule
     public Task<RemovalPlan> PlanAsync(AnalysisReport report, params ClassifiedItem[] items) =>
         new RemovalPlanner(Context, _scanner, Hooked, new FileIdentityReader(), new VolumeInfoProvider(), Store, Clock).PlanAsync(report, items);
 
+    /// <summary>Por quanto tempo a remoção confia na foto do sistema.</summary>
+    public TimeSpan ContextValidity { get; set; } = TimeSpan.FromSeconds(30);
+
     public Task<OperationRecord> ExecuteAsync(RemovalApproval approval, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
-        new RemovalExecutor(Context, Hooked, Store, Hooked, Clock).ExecuteAsync(approval, progress, ct);
+        new RemovalExecutor(Context, Hooked, Store, Hooked, Clock) { ContextValidity = ContextValidity }.ExecuteAsync(approval, progress, ct);
 
     public Task<OperationRecord> ExecuteAsync(RemovalPlan plan, IProgress<OperationProgress>? progress = null, CancellationToken ct = default) =>
         ExecuteAsync(RemovalApproval.Grant(plan, lowConfidenceAccepted: true, Clock.UtcNow) ?? throw new InvalidOperationException("Nada a mover: " + string.Join(", ", plan.Refused.Select(r => $"{r.Item.Path} {r.Reason} (uso {r.Item.Facts.Usage}, regra {r.Item.Facts.Verdict.RuleId})"))), progress, ct);
