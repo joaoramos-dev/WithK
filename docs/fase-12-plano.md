@@ -88,15 +88,18 @@ Instalador, atualização automática (exigiria acesso à internet, que o app n�
 
 ## Resultados
 
-Medidos na prévia de 23/12/2026, com `tools/test-release.ps1`.
+Medidos em 23/12/2026, com `release.ps1` e `tools/test-release.ps1`.
 
 | Critério | Resultado |
 |---|---|
+| Testes em Release | 644 aprovados, 4 ignorados por padrão (3 de link simbólico e o de 1 milhão de itens), nenhum aviso |
+| Pacotes com falha de segurança conhecida | Nenhum |
+| Geração repetida do mesmo commit | Mesmo SHA-256 |
 | Tamanho | 65,0 MB, com o .NET dentro |
-| Abertura (3 s) | 1,05 s na melhor de cinco; 1,8 s na primeira, que extrai 5 DLLs (7,8 MB) |
+| Abertura (3 s) | 0,93 s na melhor de cinco; 1,2 a 1,8 s na primeira, que extrai 5 DLLs (7,8 MB) |
 | Sem o .NET da máquina | Cumprido, em uma pasta com espaço e acento no nome |
 | Dez aberturas simultâneas | Uma janela |
-| Abrir de novo com a janela minimizada (1 s) | Restaurada em 0,6 s |
+| Abrir de novo com a janela minimizada (1 s) | Restaurada em 0,4 a 0,6 s |
 | Antivírus do Windows | Nenhuma detecção |
 | Dados desta máquina no programa | Nenhum: pasta do projeto, usuário e nome do computador não aparecem nas partes do WithK |
 | DLLs extraídas | Protegidas: a análise nunca sugere arquivos `.dll`. Se outra ferramenta as apagar, o programa as refaz |
@@ -104,6 +107,8 @@ Medidos na prévia de 23/12/2026, com `tools/test-release.ps1`.
 ### Desvios
 
 - Sem instalador, conforme a decisão 3.
+- A primeira geração parou: o teste da quarentena com 100 mil arquivos levou 2,28 s, com limite de 2 s. Repetido três vezes com a máquina livre, levou de 1,01 a 1,06 s. O limite foi mantido, e a geração foi refeita desde o começo.
+- A segunda passou, mas a publicação acrescentou um pacote de compilação da Microsoft (`ILLink.Tasks`) às listas travadas. Agora a compilação comum e a publicação usam a mesma lista, a publicação também recusa diferenças, e `release.ps1` para se algum arquivo do repositório mudar. A versão foi gerada de novo.
 - Se o WithK já estiver aberto como administrador, o Windows não deixa uma segunda abertura comum chamar aquela janela. Nesse caso, o app explica isso em uma mensagem. Esse caso não foi testado, porque exige administrador.
 - A cópia extraída e os testes ficaram só nesta máquina, com Windows 11. O Windows 10 não foi testado.
 

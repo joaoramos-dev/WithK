@@ -46,7 +46,7 @@ if (-not $Preview) {
 Invoke-Step 'publicar' {
     dotnet publish src\WithK.App\WithK.App.csproj -c Release -r win-x64 --self-contained true -o $work --nologo -v q -m:2 `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-        -p:PublishReadyToRun=true -p:DebugType=none -p:GenerateDocumentationFile=false
+        -p:PublishReadyToRun=true -p:DebugType=none -p:RestoreLockedMode=true
 }
 $extra = Get-ChildItem $work -Recurse -File | Where-Object Name -ne 'WithK.exe'
 if ($extra) { throw "A publicação deveria ter só o WithK.exe, mas também trouxe: $($extra.Name -join ', ')" }
@@ -64,6 +64,8 @@ foreach ($part in $parts) {
 }
 
 Invoke-Step 'testar o arquivo publicado' { & (Join-Path $PSScriptRoot 'tools\test-release.ps1') -Exe (Join-Path $work 'WithK.exe') -Version $version }
+
+if (-not $Preview -and ($changed = git status --porcelain)) { throw "A geração alterou arquivos do repositório:`n$($changed -join "`n")" }
 
 Copy-Item (Join-Path $work 'WithK.exe'), THIRD-PARTY-NOTICES.txt $output
 $hash = (Get-FileHash (Join-Path $output 'WithK.exe') -Algorithm SHA256).Hash.ToLowerInvariant()

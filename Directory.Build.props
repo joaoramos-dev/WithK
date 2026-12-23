@@ -18,6 +18,14 @@
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
+  <!--
+    O programa é publicado em um arquivo só. A análise avisa, em toda compilação, sobre código que não funcionaria assim.
+    Ela usa um pacote do SDK; ligada só na publicação, ele ficaria fora da trava.
+  -->
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src\'))">
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+  </PropertyGroup>
+
   <!-- O programa publicado não leva os caminhos da máquina em que foi compilado. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <PathMap>$(MSBuildThisFileDirectory)=/withk/</PathMap>
