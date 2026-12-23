@@ -43,7 +43,7 @@ Objetivo: implementar a etapa 1 do pipeline (Discovery). O scanner enumera os lo
    - Progresso real: itens, bytes e pasta atual, com publicação limitada a cerca de 10 por segundo e sem percentual.
    - A memória é proporcional ao número de pastas e de candidatos, não ao número total de arquivos.
    - `FileId` e contagem de hardlinks **não** são coletados aqui: exigiriam abrir cada arquivo. A Fase 04 coleta esses dados só para os candidatos a duplicata.
-5. **Porte do protótipo**: aproveita a lógica de reparse points e de erros do `StorageAnalyzer` (commit `5cac051`), revisada e adaptada ao modelo novo. O restante do protótipo continua só no histórico.
+5. **Porte do protótipo**: aproveita a lógica de reparse points e de erros do `StorageAnalyzer` (commit `0632dc2`), revisada e adaptada ao modelo novo. O restante do protótipo continua só no histórico.
 6. **TestKit**: `SandboxBuilder.Symlink` (só quando o modo desenvolvedor permitir; senão o teste é ignorado com motivo), pasta sem permissão de leitura via ACL e geração em massa (`Bulk(count)`).
 
 ## Arquivos
