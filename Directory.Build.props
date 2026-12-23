@@ -11,7 +11,7 @@
     <SatelliteResourceLanguages>pt-BR;en</SatelliteResourceLanguages>
     <Company>WithK</Company>
     <Product>WithK</Product>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <!-- Versões exatas de todos os pacotes, também os indiretos. release.ps1 recusa qualquer diferença. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Única plataforma publicada. Em todos os projetos, para a trava valer também na publicação. -->
