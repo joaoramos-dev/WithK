@@ -18,7 +18,11 @@ public enum LastAccessTracking
     Disabled,
 }
 
-public sealed record VolumeInfo(string RootPath, VolumeKind Kind, string? FileSystem, LastAccessTracking LastAccess);
+public sealed record VolumeInfo(string RootPath, VolumeKind Kind, string? FileSystem, LastAccessTracking LastAccess)
+{
+    /// <summary>Disco interno sem partes móveis: leituras simultâneas ajudam. Falso também se não foi possível saber.</summary>
+    public bool IsSolidState { get; init; }
+}
 
 public interface IVolumeInfoProvider
 {

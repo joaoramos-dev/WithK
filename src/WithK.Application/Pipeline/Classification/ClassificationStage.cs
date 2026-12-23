@@ -47,7 +47,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
         DateTimeOffset now,
         CancellationToken ct)
     {
-        private readonly HashSet<string> _areas = new(context.CacheAreas.Select(a => a.Directory), StringComparer.OrdinalIgnoreCase);
+        private readonly CacheAreaIndex _areas = new(context.CacheAreas);
         // Um package.json perdido no perfil ou na raiz da unidade não transforma tudo em projeto.
         private readonly HashSet<string> _projects = new(discovery.ProjectDirectories.Where(d => !context.Policy.IsBroad(d)), StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, bool> _lastAccess = new(StringComparer.OrdinalIgnoreCase);
@@ -266,7 +266,8 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
                 var risks = others.Concat(RiskEngine.Factors(facts, item.Category, options.Thresholds, now)).DistinctBy(r => r.Code);
                 item = item with { Facts = facts, Risks = [.. risks] };
                 _items[n] = item.Confidence is null ? item with { RecoverableBytes = 0, OwnBytes = 0 } : item;
-                progress?.Report(new UsageProgress(++done, finalists.Count));
+                done++;
+                progress?.Report(new UsageProgress(done, finalists.Count));
             }
             return (done, finalists.Count - done);
         }
@@ -275,7 +276,7 @@ public sealed class ClassificationStage(IVolumeInfoProvider volumes, IFileUsageP
 
         private bool OwnerRunning(ProtectionVerdict verdict) => RuleOf(verdict)?.IsRunning(context.System) == true;
 
-        private bool IsInArea(FileEntry e) => _areas.Contains(e.Directory) || Ancestors(e.Directory).Any(_areas.Contains);
+        private bool IsInArea(FileEntry e) => _areas.Contains(e);
 
         private bool IsInProject(string directory) => _projects.Contains(directory) || Ancestors(directory).Any(_projects.Contains);
 

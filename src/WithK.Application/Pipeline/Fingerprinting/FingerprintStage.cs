@@ -44,42 +44,45 @@ public sealed class FingerprintStage(IFileIdentityReader identities, IContentHas
     private sealed class Run(FingerprintStage stage, DiscoverySnapshot snapshot, FingerprintOptions options, IProgress<FingerprintProgress>? progress)
     {
         private readonly Stopwatch _watch = Stopwatch.StartNew();
-        private readonly List<DuplicateGroup> _duplicates = [];
-        private readonly List<HardlinkSet> _hardlinks = [];
-        private readonly List<SizeGroup> _unverified = [];
+        // Um resultado por grupo, na ordem dos grupos: comparar vários ao mesmo tempo não muda a ordem da saída.
+        private readonly GroupResult?[] _results = new GroupResult?[snapshot.SizeGroups.Count];
         private readonly ConcurrentBag<FingerprintSkip> _skips = [];
-        private readonly Dictionary<string, bool> _hashableRoot = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, bool> _hashableRoot = new(StringComparer.OrdinalIgnoreCase);
         private readonly long _candidateBytes = snapshot.SizeGroups.Sum(g => g.Length * g.Files.Count);
         private long _bytesRead, _filesRead, _partial, _full, _lastAccessLost;
         private int _groupsDone;
-        private string _step = "Identidade";
+        private volatile string _step = "Identidade";
         private TimeSpan _lastReport;
 
         public async Task ExecuteAsync(CancellationToken ct)
         {
-            foreach (var group in snapshot.SizeGroups)
+            var solidState = snapshot.Roots.Count > 0 && snapshot.Roots.All(r => stage.Volumes.Describe(r).IsSolidState);
+            var parallel = new ParallelOptions { MaxDegreeOfParallelism = solidState ? Math.Max(1, options.SolidStateGroups) : 1, CancellationToken = ct };
+            await Parallel.ForEachAsync(Enumerable.Range(0, snapshot.SizeGroups.Count), parallel, async (n, token) =>
             {
-                ct.ThrowIfCancellationRequested();
-                await ProcessGroupAsync(group, ct).ConfigureAwait(false);
-                _groupsDone++;
+                _results[n] = await ProcessGroupAsync(snapshot.SizeGroups[n], token).ConfigureAwait(false);
+                Interlocked.Increment(ref _groupsDone);
                 Report(force: false);
-            }
+            }).ConfigureAwait(false);
         }
 
-        private async Task ProcessGroupAsync(SizeGroup group, CancellationToken ct)
+        private async Task<GroupResult> ProcessGroupAsync(SizeGroup group, CancellationToken ct)
         {
+            var result = new GroupResult([], [], []);
             // Unidades de rede e removíveis: lento e possivelmente caro; ficam como não verificadas.
             var hashable = new List<FileEntry>(group.Files.Count);
             var skipped = new List<FileEntry>();
             foreach (var f in group.Files)
                 (IsHashableVolume(f.Directory) ? hashable : skipped).Add(f);
             if (skipped.Count >= 2)
-                _unverified.Add(new SizeGroup(group.Length, skipped));
+                result.Unverified.Add(new SizeGroup(group.Length, skipped));
 
             _step = "Identidade";
-            var copies = ReadCopies(hashable, group.Length);
+            var copies = ReadCopies(hashable, group.Length, result.Hardlinks);
+            if (options.IsDisposable is { } disposable)
+                copies.RemoveAll(c => c.Paths.Any(disposable));
             if (copies.Count < 2)
-                return;
+                return result;
 
             _step = "Hash parcial";
             var partial = await HashAllAsync(copies, HashMode.Partial, ct).ConfigureAwait(false);
@@ -93,13 +96,14 @@ public sealed class FingerprintStage(IFileIdentityReader identities, IContentHas
 
                 foreach (var same in known.Concat(full).GroupBy(r => r.Result.Full!.Value).Where(g => g.Count() >= 2))
                 {
-                    _duplicates.Add(new DuplicateGroup(group.Length, same.Key, same.Select(r => r.Copy).ToList()));
+                    result.Duplicates.Add(new DuplicateGroup(group.Length, same.Key, same.Select(r => r.Copy).ToList()));
                 }
             }
+            return result;
         }
 
         /// <summary>Lê identidades e agrupa caminhos pelo mesmo dado físico.</summary>
-        private List<PhysicalCopy> ReadCopies(List<FileEntry> files, long expectedLength)
+        private List<PhysicalCopy> ReadCopies(List<FileEntry> files, long expectedLength, List<HardlinkSet> hardlinks)
         {
             var byKey = new Dictionary<(ulong, UInt128), (FileIdentity Identity, List<FileEntry> Paths)>();
             foreach (var f in files)
@@ -122,7 +126,7 @@ public sealed class FingerprintStage(IFileIdentityReader identities, IContentHas
             }
 
             foreach (var (identity, paths) in byKey.Values.Where(v => v.Paths.Count >= 2))
-                _hardlinks.Add(new HardlinkSet(identity, paths));
+                hardlinks.Add(new HardlinkSet(identity, paths));
 
             return byKey.Values.Select(v => new PhysicalCopy(v.Identity, v.Paths)).ToList();
         }
@@ -164,13 +168,7 @@ public sealed class FingerprintStage(IFileIdentityReader identities, IContentHas
             if (options.HashRemovableAndNetwork)
                 return true;
             var root = Path.GetPathRoot(directory) ?? directory;
-            if (!_hashableRoot.TryGetValue(root, out var ok))
-            {
-                var kind = stage.Volumes.Describe(root).Kind;
-                ok = kind is VolumeKind.Fixed or VolumeKind.Ram;
-                _hashableRoot[root] = ok;
-            }
-            return ok;
+            return _hashableRoot.GetOrAdd(root, r => stage.Volumes.Describe(r).Kind is VolumeKind.Fixed or VolumeKind.Ram);
         }
 
         private void Report(bool force)
@@ -193,11 +191,14 @@ public sealed class FingerprintStage(IFileIdentityReader identities, IContentHas
         {
             _watch.Stop();
             Report(force: true);
+            var results = _results.OfType<GroupResult>().ToList();
             return new FingerprintResult(
                 status, _watch.Elapsed,
-                _duplicates.OrderByDescending(d => d.RecoverableBytes).ToList(),
-                _hardlinks, _unverified, _skips.ToList(),
+                results.SelectMany(r => r.Duplicates).OrderByDescending(d => d.RecoverableBytes).ToList(),
+                results.SelectMany(r => r.Hardlinks).ToList(), results.SelectMany(r => r.Unverified).ToList(), _skips.ToList(),
                 _bytesRead, _partial, _full, _lastAccessLost);
         }
+
+        private sealed record GroupResult(List<DuplicateGroup> Duplicates, List<HardlinkSet> Hardlinks, List<SizeGroup> Unverified);
     }
 }

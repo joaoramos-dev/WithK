@@ -34,6 +34,32 @@ public class AnalysisRunnerTests
         Assert.DoesNotContain(report.Items, i => i.Category == ItemCategory.Duplicate);
     }
 
+    /// <summary>
+    /// Cópias em cache ou em pasta temporária já estão no item da pasta: ler o conteúdo delas não muda nenhuma sugestão.
+    /// </summary>
+    [Fact]
+    public async Task Copies_in_caches_are_not_read_and_the_suggestions_stay_complete()
+    {
+        const long Size = 3_000_000;
+        const string Docs = SyntheticSystem.Profile + @"\Documents";
+        var system = new FakeSystem()
+            .Add(SyntheticSystem.Temp + @"\p1\a.bin", Size, content: 1).Add(SyntheticSystem.Temp + @"\p2\a.bin", Size, content: 1)
+            .Add(SyntheticSystem.Roaming + @"\App\Cache\a", Size, content: 1);
+        var report = await system.CreateRunner().RunAsync(Profile);
+        Assert.Equal(0, system.HashCount);
+        Assert.Equal(3 * Size, report.Items.Sum(i => i.RecoverableBytes));
+        Assert.DoesNotContain(report.Items, i => i.Category == ItemCategory.Duplicate);
+
+        // Uma cópia fora: continua sem par confiável. Duas: são comparadas entre si, sem a do cache.
+        system.Add(Docs + @"\a.bin", Size, content: 1);
+        await system.CreateRunner().RunAsync(Profile);
+        Assert.Equal(0, system.HashCount);
+        system.Add(Docs + @"\b.bin", Size, content: 1);
+        report = await system.CreateRunner().RunAsync(Profile);
+        Assert.Equal([Docs + @"\a.bin", Docs + @"\b.bin"], report.Items.Where(i => i.Facts.IsDuplicate).Select(i => i.Path).Order());
+        Assert.InRange(system.HashCount, 2, 4);
+    }
+
     [Fact]
     public async Task Large_protected_places_are_explained_without_counting_anything_twice()
     {

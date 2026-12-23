@@ -1,6 +1,7 @@
 using System.Security;
 using Microsoft.Win32;
 using WithK.Application.Abstractions;
+using WithK.Infrastructure.Windows;
 
 namespace WithK.Infrastructure.FileSystem;
 
@@ -47,7 +48,7 @@ public sealed class VolumeInfoProvider : IVolumeInfoProvider
         var lastAccess = string.Equals(fileSystem, "NTFS", StringComparison.OrdinalIgnoreCase)
             ? ReadNtfsLastAccessPolicy()
             : LastAccessTracking.Unknown;
-        return new VolumeInfo(root, kind, fileSystem, lastAccess);
+        return new VolumeInfo(root, kind, fileSystem, lastAccess) { IsSolidState = kind == VolumeKind.Fixed && NativeFile.IsSolidState(root) };
     }
 
     /// <summary>

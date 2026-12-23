@@ -14,6 +14,22 @@ public sealed record AnnotatedFile(FileEntry Entry, ProtectionVerdict Verdict);
 /// </summary>
 public sealed record CacheArea(string RuleId, string AppName, string Directory, DirectoryTotal Total);
 
+/// <summary>Diz se um arquivo está em qualquer nível dentro de uma pasta de cache reconhecida.</summary>
+public sealed class CacheAreaIndex(IEnumerable<CacheArea> areas)
+{
+    private readonly HashSet<string> _directories = new(areas.Select(a => a.Directory), StringComparer.OrdinalIgnoreCase);
+
+    public bool Contains(FileEntry entry)
+    {
+        for (var d = entry.Directory; d is not null; d = Path.GetDirectoryName(d))
+        {
+            if (_directories.Contains(d))
+                return true;
+        }
+        return false;
+    }
+}
+
 /// <summary>
 /// Sistema, catálogo e política capturados antes da varredura, para que ela já descarte candidatos protegidos.
 /// A etapa de contexto refaz a decisão com as pastas de nuvem encontradas.

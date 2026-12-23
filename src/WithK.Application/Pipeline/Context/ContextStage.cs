@@ -25,17 +25,32 @@ public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleS
         return new PreparedContext(system, catalog, new ProtectionPolicy(system, catalog));
     }, cancellationToken);
 
-    public Task<ContextResult> RunAsync(DiscoverySnapshot discovery, FingerprintResult? fingerprint = null, PreparedContext? prepared = null, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Só as pastas de cache, antes da comparação de duplicados. O resultado pode ser entregue a <see cref="RunAsync"/>.
+    /// </summary>
+    public static Task<IReadOnlyList<CacheArea>> FindCacheAreasAsync(DiscoverySnapshot discovery, PreparedContext prepared, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(discovery);
+        ArgumentNullException.ThrowIfNull(prepared);
+        return Task.Run<IReadOnlyList<CacheArea>>(() =>
+        {
+            var policy = new ProtectionPolicy(WithCloud(prepared.System, discovery.CloudDirectories), prepared.Catalog);
+            return FindCacheAreas(discovery, policy, policy.Folders, cancellationToken);
+        }, cancellationToken);
+    }
+
+    /// <param name="cacheAreas">Pastas já encontradas com a mesma varredura e o mesmo <paramref name="prepared"/>.</param>
+    public Task<ContextResult> RunAsync(DiscoverySnapshot discovery, FingerprintResult? fingerprint = null, PreparedContext? prepared = null, IReadOnlyList<CacheArea>? cacheAreas = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(discovery);
         // Registro e lista de processos são síncronos: fora do thread da UI.
-        return Task.Run(() => Analyze(discovery, fingerprint, prepared, cancellationToken), cancellationToken);
+        return Task.Run(() => Analyze(discovery, fingerprint, prepared, cacheAreas, cancellationToken), cancellationToken);
     }
 
     private static SystemSnapshot WithCloud(SystemSnapshot system, IEnumerable<string> directories) =>
         system with { SyncRoots = [.. system.SyncRoots, .. directories.Select(d => new SyncRoot("provedor de nuvem", d))] };
 
-    private ContextResult Analyze(DiscoverySnapshot discovery, FingerprintResult? fingerprint, PreparedContext? prepared, CancellationToken ct)
+    private ContextResult Analyze(DiscoverySnapshot discovery, FingerprintResult? fingerprint, PreparedContext? prepared, IReadOnlyList<CacheArea>? cacheAreas, CancellationToken ct)
     {
         var watch = Stopwatch.StartNew();
         var system = prepared?.System ?? systemContext.Capture(ct);
@@ -55,7 +70,7 @@ public sealed class ContextStage(ISystemContextProvider systemContext, IAppRuleS
                 files.Add(path, new AnnotatedFile(entry, policy.Evaluate(entry)));
         }
 
-        var caches = FindCacheAreas(discovery, policy, policy.Folders, ct);
+        var caches = cacheAreas ?? FindCacheAreas(discovery, policy, policy.Folders, ct);
         ct.ThrowIfCancellationRequested();
         return new ContextResult(system, catalog, policy, files, caches, watch.Elapsed);
     }

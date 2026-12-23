@@ -232,6 +232,25 @@ internal static partial class NativeFile
         return status < 0 ? null : (uint)buffer[0] > 0;
     }
 
+    /// <summary>
+    /// Verdadeiro só se o disco da unidade (ex.: C:\) informa que não tem custo de busca. Abre o volume sem nenhum
+    /// direito de leitura ou escrita, o que dispensa administrador, e só faz essa consulta.
+    /// </summary>
+    internal static bool IsSolidState(string root)
+    {
+        const uint QueryProperty = 0x002D_1400; // IOCTL_STORAGE_QUERY_PROPERTY
+        const uint SeekPenalty = 7; // StorageDeviceSeekPenaltyProperty
+        if (root is not [_, ':', ..])
+            return false;
+        using var volume = CreateFile($@"\\.\{root[0]}:", 0, ShareAll, IntPtr.Zero, OpenExisting, 0, IntPtr.Zero);
+        if (volume.IsInvalid)
+            return false;
+        // Resposta: versão, tamanho e um byte que indica se há custo de busca.
+        var answer = new uint[3];
+        return DeviceIoControl(volume, QueryProperty, [SeekPenalty, 0, 0], 3 * sizeof(uint), answer, 3 * sizeof(uint), out var written, IntPtr.Zero)
+            && written > 2 * sizeof(uint) && (answer[2] & 0xFF) == 0;
+    }
+
     internal static SkipReason Classify(int error) => error switch
     {
         ErrorFileNotFound or ErrorPathNotFound => SkipReason.NotFound,
@@ -248,6 +267,10 @@ internal static partial class NativeFile
             return path;
         return path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
     }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeviceIoControl(SafeFileHandle device, uint code, uint[] input, uint inputSize, [Out] uint[] output, uint outputSize, out uint written, IntPtr overlapped);
 
     [LibraryImport("ntdll.dll")]
     private static partial int NtQueryInformationFile(SafeFileHandle handle, [Out] IntPtr[] ioStatusBlock, [Out] long[] info, uint length, int infoClass);

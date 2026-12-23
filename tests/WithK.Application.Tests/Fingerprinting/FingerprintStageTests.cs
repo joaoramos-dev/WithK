@@ -10,6 +10,7 @@ namespace WithK.Application.Tests.Fingerprinting;
 public class FingerprintStageTests
 {
     private const long Size = 1_000_000;
+    private static readonly Lock ThisLock = new();
     private static readonly DateTimeOffset T = FakeClock.DefaultStart;
 
     /// <summary>Disco falso: cada caminho tem file ID, conteúdo "parcial" e "completo", e opcionalmente uma falha.</summary>
@@ -26,6 +27,8 @@ public class FingerprintStageTests
         public HashSet<string> NetworkRoots { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public List<(string Path, HashMode Mode)> HashCalls { get; } = [];
+
+        public bool SolidState { get; init; }
 
         public Func<CancellationToken, Task>? OnHash { get; init; }
 
@@ -53,7 +56,7 @@ public class FingerprintStageTests
         }
 
         public VolumeInfo Describe(string path) =>
-            new(path, NetworkRoots.Contains(path) ? VolumeKind.Network : VolumeKind.Fixed, "NTFS", LastAccessTracking.Enabled);
+            new(path, NetworkRoots.Contains(path) ? VolumeKind.Network : VolumeKind.Fixed, "NTFS", LastAccessTracking.Enabled) { IsSolidState = SolidState };
 
         public FileEntry Add(string path, ulong fileId, ulong partial, char full)
         {
@@ -174,6 +177,53 @@ public class FingerprintStageTests
 
         var opted = await Run(disk, s, new FingerprintOptions { HashRemovableAndNetwork = true });
         Assert.Single(opted.Duplicates);
+    }
+
+    [Fact]
+    public async Task Disposable_copies_are_never_read_but_still_reveal_hardlinks()
+    {
+        var disk = new FakeDisk();
+        var s = Snapshot(
+            disk.Add(@"C:\r\a", 1, 10, 'a'), disk.Add(@"C:\r\b", 2, 10, 'a'),
+            disk.Add(@"C:\r\cache\c", 3, 10, 'a'),
+            disk.Add(@"C:\r\d", 4, 10, 'a'), disk.Add(@"C:\r\cache\d-link", 4, 10, 'a'));
+
+        var r = await Run(disk, s, new FingerprintOptions { IsDisposable = f => f.Directory == @"C:\r\cache" });
+
+        Assert.Equal([@"C:\r\a", @"C:\r\b"], Assert.Single(r.Duplicates).Copies.Select(c => Assert.Single(c.Paths).FullPath));
+        Assert.Equal([@"C:\r\a", @"C:\r\b"], disk.HashCalls.Select(c => c.Path).Distinct().Order());
+        Assert.Single(r.Hardlinks);
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 8)]
+    public async Task Only_solid_state_disks_compare_several_groups_at_once_and_the_result_is_the_same(bool solidState, int most)
+    {
+        var now = 0;
+        var peak = 0;
+        var disk = new FakeDisk
+        {
+            SolidState = solidState,
+            OnHash = async ct =>
+            {
+                var n = Interlocked.Increment(ref now);
+                lock (ThisLock)
+                    peak = Math.Max(peak, n);
+                await Task.Delay(5, ct);
+                Interlocked.Decrement(ref now);
+            },
+        };
+        var groups = Enumerable.Range(0, 24).Select(g => new SizeGroup(Size, [.. Enumerable.Range(0, 3)
+            .Select(f => disk.Add($@"C:\r\{g:00}\{f}", (ulong)((g * 3) + f + 1), 10, f == 2 && g % 2 == 0 ? 'b' : 'a'))])).ToList();
+
+        var r = await Run(disk, Snapshot() with { SizeGroups = groups });
+
+        Assert.InRange(peak, solidState ? 3 : 1, most);
+        // Os grupos com três cópias vêm antes; dentro de cada tamanho, vale a ordem da varredura.
+        var expected = groups.Select((g, i) => (g, i)).OrderByDescending(x => x.i % 2).SelectMany(x => x.g.Files.Take(x.i % 2 == 0 ? 2 : 3)).Select(f => f.FullPath);
+        Assert.Equal(expected, r.Duplicates.SelectMany(d => d.Copies).Select(c => c.Paths[0].FullPath));
+        Assert.Equal((72L, 72L), (r.PartialHashes, r.FullHashes));
     }
 
     [Fact]

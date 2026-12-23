@@ -18,6 +18,8 @@ public sealed class FileSystemScanner : IFileSystemScanner
 {
     public const int DefaultChannelCapacity = 4096;
     private const int CancellationCheckInterval = 256;
+    private const int SolidStateParallelism = 4;
+    private const int DefaultParallelism = 2; // em disco com partes móveis, mais leituras ao mesmo tempo disputam a cabeça
 
     private static readonly EnumerationOptions ListingOptions = new()
     {
@@ -93,7 +95,7 @@ public sealed class FileSystemScanner : IFileSystemScanner
                 return;
             }
 
-            var workers = new Task[request.MaxParallelism];
+            var workers = new Task[request.MaxParallelism ?? ParallelismFor(request.Roots)];
             for (var i = 0; i < workers.Length; i++)
                 workers[i] = Task.Run(() => WorkerAsync(work, request, output, ct), ct);
             await Task.WhenAll(workers).ConfigureAwait(false);
@@ -110,6 +112,9 @@ public sealed class FileSystemScanner : IFileSystemScanner
             output.TryComplete(ex);
         }
     }
+
+    private static int ParallelismFor(IReadOnlyList<string> roots) =>
+        roots.Select(r => Path.GetPathRoot(r) ?? r).Distinct(StringComparer.OrdinalIgnoreCase).All(NativeFile.IsSolidState) ? SolidStateParallelism : DefaultParallelism;
 
     private static async Task WorkerAsync(WorkQueue work, ScanRequest request, ChannelWriter<ScanEvent> output, CancellationToken ct)
     {

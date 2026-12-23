@@ -56,16 +56,20 @@ public sealed class AnalysisRunner(
         ct.ThrowIfCancellationRequested();
 
         report.Enter(AnalysisStep.Duplicates);
-        // Um grupo só de arquivos protegidos nunca gera item utilizável: não vale ler o conteúdo dele.
-        found = found with { SizeGroups = [.. found.SizeGroups.Where(g => g.Files.Any(prepared.IsCandidate))] };
+        // Um arquivo de cache já está no item da pasta dele e nunca entra em um grupo de duplicados. Sem duas cópias fora
+        // dos caches, ou só com arquivos protegidos, o grupo não gera item utilizável: não vale ler o conteúdo dele.
+        var cacheAreas = await ContextStage.FindCacheAreasAsync(found, prepared, ct).ConfigureAwait(false);
+        var inCache = new CacheAreaIndex(cacheAreas);
+        found = found with { SizeGroups = [.. found.SizeGroups.Where(IsWorthReading)] };
         var duplicates = await fingerprint.RunAsync(
             found,
             new Relay<FingerprintProgress>(p => report.Count(p.GroupsDone, p.GroupsTotal)),
-            cancellationToken: ct).ConfigureAwait(false);
+            new FingerprintOptions { IsDisposable = inCache.Contains },
+            ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
         report.Enter(AnalysisStep.Protection);
-        var analyzed = await context.RunAsync(found, duplicates, prepared, ct).ConfigureAwait(false);
+        var analyzed = await context.RunAsync(found, duplicates, prepared, cacheAreas, ct).ConfigureAwait(false);
 
         report.Enter(AnalysisStep.Caches);
         var measured = await caches.RunAsync(found, analyzed, new Relay<long>(n => report.Count(n, null)), ct).ConfigureAwait(false);
@@ -86,6 +90,12 @@ public sealed class AnalysisRunner(
             Scope = new AnalysisScope(found.Roots, found.Exclusions, [.. found.CloudDirectories]),
             Held = HeldSpaceFinder.Find(found, analyzed, result.Items),
         };
+
+        bool IsWorthReading(SizeGroup group)
+        {
+            var outside = group.Files.Where(f => !inCache.Contains(f)).ToList();
+            return outside.Count >= 2 && outside.Any(prepared.IsCandidate);
+        }
     }
 
     /// <summary>Repassa na hora, no mesmo thread. Progress&lt;T&gt; poderia entregar fora de ordem.</summary>

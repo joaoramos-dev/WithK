@@ -1,11 +1,27 @@
 using WithK.Application.Abstractions;
 using WithK.Infrastructure.FileSystem;
+using WithK.Infrastructure.Windows;
 using WithK.TestKit;
 
 namespace WithK.Infrastructure.Tests.FileSystem;
 
 public class VolumeInfoProviderTests
 {
+    /// <summary>Na dúvida, o disco é tratado como mais lento: nunca lança e nunca responde "sim" sem confirmação.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(@"\\servidor\pasta")]
+    [InlineData("relativo")]
+    [InlineData(@"?:\")]
+    public void Unknown_disks_are_not_solid_state(string root) => Assert.False(NativeFile.IsSolidState(root));
+
+    [Fact]
+    public void Disk_type_is_read_without_elevation_and_matches_the_volume_description()
+    {
+        var root = Path.GetPathRoot(Environment.SystemDirectory)!;
+        Assert.Equal(NativeFile.IsSolidState(root), new VolumeInfoProvider().Describe(root).IsSolidState);
+    }
+
     [Theory]
     [InlineData(0, LastAccessTracking.Enabled)]
     [InlineData(1, LastAccessTracking.Disabled)]

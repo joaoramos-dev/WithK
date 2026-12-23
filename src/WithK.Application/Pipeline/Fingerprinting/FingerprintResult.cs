@@ -1,4 +1,5 @@
 using WithK.Application.Pipeline.Discovery;
+using WithK.Domain.Files;
 using WithK.Domain.Fingerprinting;
 
 namespace WithK.Application.Pipeline.Fingerprinting;
@@ -15,6 +16,18 @@ public sealed record FingerprintOptions
 
     /// <summary>Leituras simultâneas de conteúdo. Pouco paralelismo evita disputa de disco e de antivírus.</summary>
     public int MaxConcurrency { get; init; } = 2;
+
+    /// <summary>
+    /// Grupos comparados ao mesmo tempo se todas as raízes estão em SSD. Em outros discos é um por vez, porque leituras
+    /// simultâneas disputariam a cabeça de leitura.
+    /// </summary>
+    public int SolidStateGroups { get; init; } = 4;
+
+    /// <summary>
+    /// Arquivos que podem sumir a qualquer momento, como os de cache. A identidade é lida, para reconhecer hardlinks, mas
+    /// uma cópia com um caminho assim não garante o conteúdo das outras e não é comparada.
+    /// </summary>
+    public Func<FileEntry, bool>? IsDisposable { get; init; }
 
     /// <summary>Se falso (padrão), grupos em unidades de rede ou removíveis ficam como "não verificados".</summary>
     public bool HashRemovableAndNetwork { get; init; }
