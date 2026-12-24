@@ -334,9 +334,15 @@ public class ShellWindowTests(UiFixture ui, Xunit.Abstractions.ITestOutputHelper
         var shell = new TestShell();
         await shell.Analysis.StartCommand.ExecuteAsync(null);
         shell.Results.ShowProtected = true;
-        var window = shell.Open(height: 1400);
+        // Cabe em qualquer tela: o Windows limita a janela ao tamanho dela, e a lista só cria as linhas visíveis.
+        var window = shell.Open(height: 700);
         await GoTo(window, PageKey.Results);
-        ListBoxItem Row(ResultItemViewModel item) => UiFixture.Find<ListBoxItem>(window).Single(r => ReferenceEquals(r.DataContext, item));
+        ListBoxItem Row(ResultItemViewModel item)
+        {
+            UiFixture.Find<ListBox>(window).Single(l => l.Items.Contains(item)).ScrollIntoView(item);
+            window.UpdateLayout();
+            return UiFixture.Find<ListBoxItem>(window).Single(r => ReferenceEquals(r.DataContext, item));
+        }
         void Space(ResultItemViewModel item) => Row(item).RaiseEvent(
             new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Space) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
