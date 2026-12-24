@@ -2,7 +2,7 @@
 
 # WithK
 
-Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica cada recomendação e só mexe em arquivos depois da sua confirmação.
+O WithK mostra o que está enchendo o disco do seu Windows e explica por que cada item pode ou não sair. Ele só mexe em um arquivo depois que você confirma.
 
 **[Baixar o WithK.exe](https://github.com/joaoramos-dev/WithK/releases/latest)** · [Como usar, atualizar e remover](docs/uso.md)
 
@@ -10,12 +10,16 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 
 *As imagens usam dados fictícios.*
 
+## De onde vem o nome
+
+É uma brincadeira com Conká e o meme "limpa, limpa, limpa, limpa". Leia "with K" em português, "com K", e diga em voz alta.
+
 ## Como funciona
 
-1. **Analise.** Escolha as pastas. A análise só lê: nenhum arquivo é alterado.
-2. **Entenda.** Cada item mostra o motivo da recomendação, os riscos e o nível de confiança.
-3. **Revise e confirme.** Você marca o que pode sair e confere a lista antes de qualquer mudança.
-4. **Mude de ideia, se quiser.** Os arquivos vão para uma quarentena, de onde podem voltar ao local de origem.
+1. Escolha as pastas e analise. Essa parte só lê, então nenhum arquivo muda.
+2. Veja o que apareceu. Cada item traz o motivo da recomendação, os riscos e o nível de confiança.
+3. Marque o que pode sair e confira a lista antes de confirmar.
+4. Os arquivos vão para uma quarentena. Se mudar de ideia, você os devolve ao lugar de onde saíram.
 
 > **Mover para a quarentena não libera espaço.** Os arquivos continuam no mesmo disco. O espaço só volta quando você os exclui para sempre, no fim da operação ou no Histórico, com outra confirmação. Essa exclusão não pode ser desfeita.
 
@@ -32,15 +36,15 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 - Arquivos duplicados, confirmados pelo conteúdo (SHA-256)
 - Arquivos volumosos e pastas sem atividade há muito tempo
 
-Cada recomendação diz se o espaço volta a ser ocupado depois. Os Resultados também somam o que está quase liberado, como o cache de um programa que estava aberto, e mostram em que ritmo os perfis descartáveis aparecem.
+Cada recomendação diz se o espaço volta a ser ocupado depois. A tela de resultados também soma o que está quase liberado, como o cache de um programa que ficou aberto, e mostra em que ritmo os perfis descartáveis aparecem.
 
 ## IA opcional
 
-Para um item que você não reconhece, dá para perguntar a uma IA o que ele provavelmente é. Ela só explica: a recomendação, a confiança e a seleção continuam iguais, e ela não marca nem exclui nada.
+Se você não reconhece um item, pode perguntar a uma IA o que ele provavelmente é. A resposta é só uma explicação. A IA não marca nem exclui nada, e a recomendação e a confiança do item continuam as mesmas.
 
-Serve um modelo no seu computador, pelo Ollama ou LM Studio, ou um serviço na nuvem com a sua chave de API. Se o texto pode sair da máquina, o WithK mostra exatamente o que vai enviar e espera a sua autorização, item por item. O conteúdo dos arquivos nunca é enviado.
+Dá para usar um modelo no seu computador, pelo Ollama ou LM Studio, ou um serviço na nuvem com a sua chave de API. Se o texto pode sair da máquina, o WithK mostra exatamente o que vai enviar e espera a sua autorização, item por item. O conteúdo dos arquivos nunca é enviado.
 
-Se você já usa uma IA por assinatura, o WithK monta um texto com os itens recomendados para você copiar e colar nela. Ele não envia nada nem lê a resposta.
+Quem já usa uma IA por assinatura pode copiar um texto pronto com os itens recomendados e colar nela. Nesse caso, o WithK não envia nada nem lê a resposta.
 
 ## Segurança
 
@@ -55,10 +59,9 @@ Confiança indica a força das evidências, não garantia de segurança. Confira
 
 ## Instalação
 
-Não há. Baixe o `WithK.exe`, coloque-o em uma pasta sua e abra. O .NET já vem dentro.
+O WithK não tem instalador. Baixe o `WithK.exe`, coloque-o em uma pasta sua e abra. O .NET já vem dentro.
 
-- **Requisitos:** Windows 10 ou 11 de 64 bits. Foi testado só no Windows 11.
-- **Aviso do Windows:** o programa ainda não tem assinatura digital, então pode aparecer um aviso de programa desconhecido. O [guia de uso](docs/uso.md) mostra como conferir se o arquivo é o original.
+Precisa de Windows 10 ou 11 de 64 bits, e até agora foi testado só no Windows 11. O programa ainda não tem assinatura digital, então o Windows pode avisar que ele é desconhecido. O [guia de uso](docs/uso.md) mostra como conferir se o arquivo é o original.
 
 ## Desenvolvimento
 
