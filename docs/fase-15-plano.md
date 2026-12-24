@@ -1,6 +1,6 @@
 # WithK — Fase 15: assinatura digital
 
-Status: **Parte 1 aprovada**, com a licença MIT. A Parte 2 aguarda uso comprovado do programa.
+Status: **Parte 1 implementada**, com a licença MIT. A Parte 2 aguarda uso comprovado do programa. Os [resultados](#resultados-da-parte-1) estão no fim.
 
 ## Objetivo
 
@@ -104,3 +104,22 @@ O envio ao GitHub, a publicação de versões, a inscrição e qualquer compra d
 - [Licenças do .NET no Windows](https://github.com/dotnet/core/blob/main/license-information-windows.md)
 - [Opções de assinatura, Microsoft Learn](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)
 - [Certum Open Source Code Signing na nuvem](https://shop.certum.eu/open-source-code-signing-on-simplysign.html)
+
+## Resultados da Parte 1
+
+Medidos em 24/12/2026.
+
+| Item | Resultado |
+|---|---|
+| Testes neste computador | 861 aprovados, 4 ignorados por padrão |
+| Testes no GitHub | 865 aprovados, 1 ignorado por padrão, em cerca de 4 minutos. Lá também rodam os 4 testes de links simbólicos, que aqui dependem do modo desenvolvedor |
+| Geração do `WithK.exe` no GitHub | Todas as conferências do `tools/test-release.ps1` passaram, incluindo o antivírus e a abertura das janelas |
+
+### Desvios e observações
+
+- Dois testes falharam na primeira execução no GitHub, e só os testes mudaram. Um supunha uma tela maior que 1024×768. O outro media a memória antes de o .NET soltar os vetores que guarda para reutilizar. O limite de 10% continua o mesmo, e um vazamento de 0,6 MB por análise, plantado para conferir, ainda reprova.
+
+### Não verificado
+
+- O `versao.yml` completo, com a marca e a criação do rascunho. Só a próxima versão vai mostrar. Se falhar, nenhuma versão é publicada.
+- Se a SignPath aceita as partes da Microsoft que vão dentro do programa.
