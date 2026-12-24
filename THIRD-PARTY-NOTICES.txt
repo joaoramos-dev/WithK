@@ -1,4 +1,7 @@
-O WithK inclui os componentes abaixo. Cada um continua sob a própria licença.
+O WithK é distribuído sob a licença MIT:
+https://github.com/joaoramos-dev/WithK/blob/master/LICENSE
+
+Ele inclui os componentes abaixo. Cada um continua sob a própria licença.
 
 ==============================================================================
 .NET Runtime 10 e Microsoft.Extensions.*, System.IO.Hashing (licença MIT)
@@ -27,6 +30,29 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+==============================================================================
+Partes do .NET com licença própria da Microsoft
+==============================================================================
+
+No Windows, estas partes do .NET não são distribuídas sob a licença MIT. A lista
+da Microsoft está em:
+https://github.com/dotnet/core/blob/main/license-information-windows.md
+
+Sob a licença .NET Library (https://dotnet.microsoft.com/dotnet_library_license.htm):
+
+- o motor do .NET (coreclr) incluído em programas de arquivo único
+- PresentationNative_cor3.dll
+- vcruntime140_cor3.dll
+- wpfgfx_cor3.dll
+
+Sob a licença do Windows SDK (https://learn.microsoft.com/legal/windows-sdk/license):
+
+- D3DCompiler_47_cor3.dll
+
+Elas são distribuídas sem alteração e só como parte do WithK. Ao usar o WithK,
+você aceita os termos dessas licenças para essas partes. A licença MIT do WithK
+não se aplica a elas.
 
 ==============================================================================
 Componentes de terceiros do .NET Runtime

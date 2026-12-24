@@ -20,7 +20,7 @@ public class ReleaseTests
     {
         using var reader = new StreamReader(App.GetManifestResourceStream("THIRD-PARTY-NOTICES.txt")!);
         var text = reader.ReadToEnd();
-        foreach (var name in new[] { ".NET Runtime", "Windows Desktop Runtime", "Microsoft.Extensions", "System.IO.Hashing", "CommunityToolkit.Mvvm" })
+        foreach (var name in new[] { ".NET Runtime", "Windows Desktop Runtime", "Microsoft.Extensions", "System.IO.Hashing", "CommunityToolkit.Mvvm", "Anthropic", "wpfgfx_cor3.dll", "D3DCompiler_47_cor3.dll" })
             Assert.Contains(name, text, StringComparison.Ordinal);
     }
 }

@@ -17,16 +17,18 @@
    ```
 
    Ele roda todos os testes em Release, publica e testa o arquivo publicado. Janelas do WithK abrem e fecham sozinhas no final. O resultado fica em `artifacts\release`: `WithK.exe`, `WithK.exe.sha256` e `THIRD-PARTY-NOTICES.txt`.
-7. Marque a versão no Git:
+7. Marque a versão no Git, com o mesmo número de `Directory.Build.props`:
 
    ```powershell
    git tag -a v1.0.0 -m "WithK 1.0.0"
    ```
 
-8. No GitHub, crie a versão a partir dessa marca e anexe os três arquivos. O `.exe` não entra no repositório.
+8. Envie a `master` e depois a marca. O GitHub Actions gera o programa de novo em uma máquina limpa, com os mesmos testes, e cria um **rascunho** com os três arquivos ([versao.yml](../.github/workflows/versao.yml)).
+9. Baixe o `WithK.exe` do rascunho e confira o SHA-256. O arquivo do GitHub é o que vai ser publicado. O gerado aqui serve para conferir antes e tem outro SHA-256.
+10. Escreva as novidades no rascunho e publique. O `.exe` não entra no repositório.
 
 Para experimentar sem os testes e com mudanças pendentes, use `.\release.ps1 -Preview`, que grava em `artifacts\preview`. Não distribua esse arquivo.
 
 ## Assinatura digital
 
-A versão 1.0.0 não é assinada. Com um certificado, a assinatura entra no `release.ps1` entre a publicação e o teste do arquivo, com o `signtool` do Windows SDK. A chave e a senha nunca entram no repositório.
+As versões ainda não são assinadas. O caminho está no [plano da Fase 15](fase-15-plano.md), e a situação atual, na [política de assinatura](assinatura.md). A chave e a senha nunca entram no repositório.

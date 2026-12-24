@@ -55,13 +55,13 @@ Quem já usa uma IA por assinatura pode copiar um texto pronto com os itens reco
 - Toda operação fica registrada no Histórico.
 - Funciona sem internet e não pede administrador. Só usa a rede se você ligar a [IA opcional](docs/uso.md#ia-opcional), que vem desligada.
 
-Confiança indica a força das evidências, não garantia de segurança. Confira a lista antes de confirmar. Os detalhes estão na [revisão de segurança](docs/fase-11-seguranca.md).
+Confiança indica a força das evidências, não garantia de segurança. Confira a lista antes de confirmar. Os detalhes estão na [revisão de segurança](docs/fase-11-seguranca.md) e na [política de privacidade](docs/privacidade.md).
 
 ## Instalação
 
 O WithK não tem instalador. Baixe o `WithK.exe`, coloque-o em uma pasta sua e abra. O .NET já vem dentro.
 
-Precisa de Windows 10 ou 11 de 64 bits, e até agora foi testado só no Windows 11. O programa ainda não tem assinatura digital, então o Windows pode avisar que ele é desconhecido. O [guia de uso](docs/uso.md) mostra como conferir se o arquivo é o original.
+Precisa de Windows 10 ou 11 de 64 bits, e até agora foi testado só no Windows 11. O programa ainda não tem assinatura digital, então o Windows pode avisar que ele é desconhecido. O [guia de uso](docs/uso.md) mostra como conferir se o arquivo é o original, e a [política de assinatura](docs/assinatura.md) explica como cada versão é gerada.
 
 ## Desenvolvimento
 
@@ -111,9 +111,10 @@ Para gerar o `WithK.exe`, siga o [roteiro de versão](docs/gerar-versao.md).
 - [Fase 12: build, empacotamento e distribuição](docs/fase-12-plano.md)
 - [Fase 13: IA opcional para explicar itens](docs/fase-13-plano.md)
 - [Fase 14: do diagnóstico à decisão](docs/fase-14-plano.md)
+- [Fase 15: assinatura digital](docs/fase-15-plano.md)
 
 </details>
 
 ## Licenças
 
-As licenças dos componentes de terceiros estão em [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). O código do WithK ainda não tem uma licença de uso definida.
+O código do WithK usa a [licença MIT](LICENSE). O `WithK.exe` também leva o .NET e outros componentes, cada um com a própria licença. Todas estão em [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
