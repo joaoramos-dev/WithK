@@ -73,11 +73,17 @@
         <DockPanel x:Name="ListArea" Margin="32,28,20,0" SizeChanged="ListArea_SizeChanged" Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
             <StackPanel DockPanel.Dock="Top">
                 <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Copiar para a sua IA…" Command="{Binding OpenCopyListCommand}" Margin="0,0,12,0"
+                            ToolTip="Ver e copiar um resumo dos itens recomendados" Visibility="{Binding IsNarrow, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Hidden}}" />
                     <Button DockPanel.Dock="Right" Style="{StaticResource Button.Secondary}" Content="Grupos seguros" Command="{Binding OpenGroupsCommand}" Margin="0,0,12,0"
                             ToolTip="Marcar em conjunto itens que atendem a regras rígidas" />
                     <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Headline}" />
                 </DockPanel>
                 <TextBlock Style="{StaticResource Text.Body}" Margin="0,4,0,16"><Run Text="{Binding CountText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding TotalText, Mode=OneWay}" /></TextBlock>
+                <Button Style="{StaticResource Button.Ghost}" HorizontalAlignment="Left" Margin="-8,-10,0,10" Padding="8,5" Command="{Binding OpenAlmostFreeCommand}"
+                        ToolTip="Ver o que falta para estes itens poderem sair" Visibility="{Binding AlmostFree.Count, Converter={StaticResource Shown}, FallbackValue=Collapsed}">
+                    <TextBlock><Run Text="{Binding AlmostFreeText, Mode=OneWay}" Foreground="{StaticResource Brush.Text}" /><Run Text="  ·  ver o que falta" /></TextBlock>
+                </Button>
                 <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Tag="Buscar por nome ou local" AutomationProperties.Name="Buscar por nome ou local"
                          Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" Margin="0,0,0,12" />
                 <!-- Sem largura para os filtros e a lista, a lista vence: eles voltam ao fechar o painel. -->
@@ -107,6 +113,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <CheckBox Style="{StaticResource Chip}" IsChecked="{Binding OnlyGoneForGood}" Content="Só o que não volta" ToolTip="Itens recomendados cujo espaço não volta a ser ocupado" />
                         <CheckBox Style="{StaticResource Chip}" IsChecked="{Binding ShowProtected}" AutomationProperties.Name="{Binding ProtectedText}">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Lock}" Stroke="{StaticResource Brush.Protected}" Margin="0,-1,5,-1" />
@@ -192,6 +199,13 @@
                 </DockPanel>
             </Border>
 
+            <!-- Quase não ocupam espaço e devem ficar: uma linha no lugar de milhares -->
+            <DockPanel DockPanel.Dock="Bottom" Margin="12,0,24,12" Visibility="{Binding HasSmallDuplicates, Converter={StaticResource Visible}}">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="{Binding SmallDuplicatesAction}" Command="{Binding ToggleSmallDuplicatesCommand}" Padding="8,5" Margin="8,0,0,0"
+                        AutomationProperties.HelpText="{Binding SmallDuplicatesText}" />
+                <TextBlock Text="{Binding SmallDuplicatesText}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+
             <Grid>
                 <ListBox x:Name="List" Style="{StaticResource List}" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}" Margin="0,4,0,8" PreviewKeyDown="List_PreviewKeyDown"
                          AutomationProperties.Name="Itens encontrados">
@@ -225,7 +239,11 @@
                                         <TextBlock Text="{Binding Folder}" Style="{StaticResource Text.Path}" Margin="0,1,0,0" />
                                     </StackPanel>
                                 </DockPanel>
-                                <TextBlock x:Name="Action" Grid.Column="2" Text="{Binding RecommendationText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.Text}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock x:Name="Action" Text="{Binding RecommendationText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.Text}" />
+                                    <TextBlock Text="{Binding ShortComebackText}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ComebackText}" Margin="0,1,0,0"
+                                               Visibility="{Binding ComebackText.Length, Converter={StaticResource Shown}}" />
+                                </StackPanel>
                                 <TextBlock Grid.Column="3" Text="{Binding Reason}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{Binding Reason}" />
                                 <TextBlock Grid.Column="4" Text="{Binding CategoryText}" Style="{StaticResource Text.Caption}" Foreground="{StaticResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                 <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
@@ -314,6 +332,7 @@
                                 <TextBlock Text="{Binding RecommendationText}" Style="{StaticResource Text.Section}" Margin="0,2,0,0" />
                                 <TextBlock Text="{Binding Recommendation.Why, Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
                                 <TextBlock Text="Se sair" Style="{StaticResource Text.Caption}" Margin="0,10,0,2" />
+                                <TextBlock Text="{Binding ComebackText}" Style="{StaticResource Text.Base}" Margin="0,0,0,2" TextWrapping="Wrap" Visibility="{Binding ComebackText.Length, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
                                 <TextBlock Text="{Binding Recommendation.Effect, Mode=OneWay}" Style="{StaticResource Text.Body}" />
                                 <TextBlock Text="O que conferir" Style="{StaticResource Text.Caption}" Margin="0,10,0,2" />
                                 <TextBlock Text="{Binding Recommendation.Check, Mode=OneWay}" Style="{StaticResource Text.Body}" />
@@ -400,6 +419,13 @@
                                     <StackPanel Margin="0,22,0,0">
                                         <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Section}" />
                                         <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
+                                        <ItemsControl ItemsSource="{Binding Notes}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Text}" Margin="0,6,0,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                         <TextBlock Text="{Binding TotalText}" Style="{StaticResource Text.Base}" Margin="0,10,0,4" />
                                         <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
                                             <ItemsControl.ItemTemplate>
@@ -423,6 +449,66 @@
                         </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Quase liberado: só informa -->
+        <Border Grid.Column="1" Width="{Binding DetailsWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1,0,0,0"
+                Visibility="{Binding ShowAlmostFree, Converter={StaticResource Visible}}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="20,22,14,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" VerticalAlignment="Top" ToolTip="Fechar (Esc)" AutomationProperties.Name="Fechar quase liberado" Command="{Binding CloseDetailsCommand}">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}" />
+                    </Button>
+                    <TextBlock Text="Quase liberado" Style="{StaticResource Text.Section}" Margin="0,5,8,0" />
+                </DockPanel>
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource Button.Secondary}" Content="Nova análise" Command="{Binding NewAnalysisCommand}" HorizontalAlignment="Stretch" Margin="20,12,20,18" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel Margin="20,6,16,0">
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Estes itens ficaram fora das recomendações só por um motivo que pode passar. Depois, uma nova análise confere tudo outra vez e pode chegar a outro resultado." />
+                        <ItemsControl ItemsSource="{Binding AlmostFree}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:AlmostFreeViewModel}">
+                                    <StackPanel Margin="0,20,0,0">
+                                        <TextBlock Text="{Binding Title, Mode=OneWay}" Style="{StaticResource Text.Section}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding TotalText, Mode=OneWay}" Style="{StaticResource Text.Base}" Margin="0,4,0,0" />
+                                        <TextBlock Text="{Binding Description, Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Texto para colar em outra IA: a prévia é o que será copiado -->
+        <Border Grid.Column="1" Width="{Binding DetailsWidth, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                Background="{StaticResource Brush.Surface}" BorderBrush="{StaticResource Brush.Border}" BorderThickness="1,0,0,0"
+                Visibility="{Binding ShowCopyList, Converter={StaticResource Visible}}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="20,22,14,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" VerticalAlignment="Top" ToolTip="Fechar (Esc)" AutomationProperties.Name="Fechar a prévia da lista" Command="{Binding CloseDetailsCommand}">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource Icon.Close}" />
+                    </Button>
+                    <TextBlock Text="Copiar para a sua IA" Style="{StaticResource Text.Section}" Margin="0,5,8,0" />
+                </DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="20,12,20,18" DataContext="{Binding CopyList}">
+                    <TextBlock Text="{Binding Status, NotifyOnTargetUpdated=True}" Style="{StaticResource Text.Body}" Foreground="{StaticResource Brush.Text}" Margin="0,0,0,8"
+                               AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="Announce" Visibility="{Binding Status.Length, Converter={StaticResource Shown}}" />
+                    <Button Style="{StaticResource Button.Primary}" Content="Copiar" Command="{Binding CopyCommand}" HorizontalAlignment="Stretch" AutomationProperties.Name="Copiar a lista" />
+                </StackPanel>
+                <DockPanel Margin="20,6,20,0" DataContext="{Binding CopyList}">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Cole este texto na IA que você já usa. O WithK não o envia a ninguém nem lê a resposta." />
+                        <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Text.Base}" TextWrapping="Wrap" Margin="0,10,0,0" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Text="Os nomes do usuário e do computador foram trocados. Nomes de arquivos ainda podem revelar algo pessoal: confira antes de colar." />
+                    <TextBox Style="{StaticResource Field.ReadOnly}" Text="{Binding Listing.Text, Mode=OneWay, FallbackValue=''}" Margin="0,8,0,0" AutomationProperties.Name="Texto que será copiado"
+                             Visibility="{Binding HasItems, Converter={StaticResource Visible}}" />
+                </DockPanel>
             </DockPanel>
         </Border>
     </Grid>

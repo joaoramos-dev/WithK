@@ -57,7 +57,7 @@ public sealed partial class FakeSystem : IFileSystemScanner, IFileIdentityReader
             if (request.Roots.FirstOrDefault(r => PathScope.IsSameOrUnder(file.FullPath, r)) is not { } root || request.IsExcluded(file.Directory))
                 continue;
             for (var d = file.Directory; d is not null && PathScope.IsSameOrUnder(d, root) && entered.Add(d); d = Path.GetDirectoryName(d))
-                yield return new DirectoryEntered(d);
+                yield return new DirectoryEntered(d) { CreatedUtc = file.CreatedUtc };
             OnFile?.Invoke();
             cancellationToken.ThrowIfCancellationRequested();
             yield return new FileFound(file);

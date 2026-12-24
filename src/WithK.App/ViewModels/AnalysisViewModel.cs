@@ -163,7 +163,7 @@ public sealed partial class AnalysisViewModel : PageViewModel, IDisposable
         {
             var report = await _runner.RunAsync(new ScanRequest([.. Roots], exclusions: [.. Exclusions]), progress, cancellation.Token);
             // Montar dezenas de milhares de itens no thread da interface a travaria.
-            var items = await Task.Run(() => PreparedItems.Create(report.Items));
+            var items = await Task.Run(() => PreparedItems.Create(report));
             _session.Publish(report, items);
             Completed = new CompletedAnalysisViewModel(report);
             await SaveAsync(report.Summary);

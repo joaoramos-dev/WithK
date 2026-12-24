@@ -50,7 +50,7 @@ public class ClassificationStageTests
         {
             var inside = files.Where(f => request.Roots.Any(r => PathScope.IsSameOrUnder(f.FullPath, r)) && !request.IsExcluded(f.Directory)).ToList();
             var dirs = inside.SelectMany(f => Up(f.Directory)).Where(d => request.Roots.Any(r => PathScope.IsSameOrUnder(d, r))).Distinct();
-            return new FakeFileSystemScanner([.. dirs.Select(d => new DirectoryEntered(d)), .. inside.Select(f => new FileFound(f))]).ScanAsync(request, cancellationToken);
+            return new FakeFileSystemScanner([.. dirs.Select(d => new DirectoryEntered(d) { CreatedUtc = Now.AddHours(-3) }), .. inside.Select(f => new FileFound(f))]).ScanAsync(request, cancellationToken);
         }
 
         private static IEnumerable<string> Up(string? d)
@@ -137,6 +137,21 @@ public class ClassificationStageTests
         Assert.Equal(Confidence.Low, Item(await With(Browser(profile)), profile).Confidence);
         // Um navegador que não deixa ler a pasta dele pode ser o dono deste perfil.
         Assert.Equal(Confidence.Low, Item(await With(new RunningProcess("chrome", null)), profile).Confidence);
+    }
+
+    [Fact]
+    public async Task Profile_age_comes_from_the_folder_and_origin_from_the_open_browser()
+    {
+        // O navegador copia para o perfil arquivos com a data original, de anos atrás.
+        const string profile = Temp + @"\puppeteer_dev_chrome_profile-0PicF7";
+        FileEntry[] files = [Entry(profile + @"\Default\antigo", 400, age: 1500), Entry(profile + @"\Default\novo", 9, age: 0), Entry(Cache + @"\a", 700)];
+        var browser = new RunningProcess("msedge", null) { ArgumentsRead = true, DataDirectory = profile, OpenedBy = "ferramenta" };
+        var used = (await Run(files, processes: [browser])).Result;
+        Assert.Equal((Now.AddHours(-3), "ferramenta"), (Item(used, profile).Facts.CreatedUtc, Item(used, profile).Facts.OpenedBy));
+        Assert.Null(Item(used, Cache).Facts.CreatedUtc);
+
+        var idle = (await Run(files)).Result;
+        Assert.Null(Item(idle, profile).Facts.OpenedBy);
     }
 
     [Fact]

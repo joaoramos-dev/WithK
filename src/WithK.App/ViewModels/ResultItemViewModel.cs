@@ -10,6 +10,8 @@ namespace WithK.App.ViewModels;
 /// <summary>Um item da lista. Só apresenta o que a análise decidiu e se o usuário o marcou.</summary>
 public sealed partial class ResultItemViewModel : ObservableObject
 {
+    private const long SmallDuplicateLimit = 1024 * 1024;
+
     private readonly Func<ResultItemViewModel, IReadOnlyList<ResultItemViewModel>> _copies;
     private readonly MarkRequests? _marks;
 
@@ -48,6 +50,17 @@ public sealed partial class ResultItemViewModel : ObservableObject
 
     public string RecommendationText => Formatting.Name(Action);
 
+    /// <summary>O espaço volta depois? Null se o item não é recomendado.</summary>
+    public Comeback? Comeback => Comebacks.Of(Item);
+
+    public string ComebackText => Comeback is { } c ? Formatting.Name(c) : "";
+
+    /// <summary>Cabe na coluna da lista.</summary>
+    public string ShortComebackText => Comeback is Domain.Recommendations.Comeback.WhileToolIsUsed ? "Pode voltar" : ComebackText;
+
+    /// <summary>Duplicado que a recomendação manda manter e que quase não ocupa espaço: a lista o recolhe.</summary>
+    public bool IsSmallDuplicate => Item.DuplicateGroup is not null && Action == RecommendedAction.Keep && Item.Facts.SizeBytes < SmallDuplicateLimit;
+
     /// <summary>Tem caixa para marcar. Itens protegidos e em uso mostram um cadeado no lugar dela.</summary>
     public bool CanMark => Item.IsSelectable;
 
@@ -85,7 +98,7 @@ public sealed partial class ResultItemViewModel : ObservableObject
 
     public string ConfidenceLabel => IsBlocked ? "Situação" : "Confiança";
 
-    public string AccessibleName => $"{Name}, {SizeText}, {CategoryText}, {(IsBlocked ? "" : "confiança ")}{ConfidenceText}, {RecommendationText}{(IsMarked ? ", marcado" : "")}";
+    public string AccessibleName => $"{Name}, {SizeText}, {CategoryText}, {(IsBlocked ? "" : "confiança ")}{ConfidenceText}, {RecommendationText}{(Comeback is null ? "" : ", " + ComebackText)}{(IsMarked ? ", marcado" : "")}";
 
     public string RecoverableText => Item switch
     {

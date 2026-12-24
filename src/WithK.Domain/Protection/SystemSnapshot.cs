@@ -61,6 +61,12 @@ public sealed record RunningProcess(string Name, string? ExecutablePath)
 
     /// <summary>Pasta de perfil informada a um navegador ou aplicação baseada nele.</summary>
     public string? DataDirectory { get; init; }
+
+    /// <summary>
+    /// Programa que abriu este navegador, e que ainda está aberto: o pacote Node.js do script dele ou o nome do
+    /// processo. Null se não há pasta de perfil ou se não foi possível confirmar.
+    /// </summary>
+    public string? OpenedBy { get; init; }
 }
 
 /// <summary>Pasta sincronizada por um provedor de nuvem (OneDrive, Dropbox…).</summary>

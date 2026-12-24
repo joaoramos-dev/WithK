@@ -701,7 +701,7 @@ public class ShellWindowTests(UiFixture ui, Xunit.Abstractions.ITestOutputHelper
         void Save(string name, int minimum = 1000) => Render(window, name, scale, minimum);
     });
 
-    private static void Render(ShellWindow window, string name, int scale, int minimum)
+    internal static void Render(ShellWindow window, string name, int scale, int minimum)
     {
         var root = (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);

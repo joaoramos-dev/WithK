@@ -21,6 +21,12 @@ public sealed record MeasuredItem(
 {
     /// <summary>Só quando o item é um arquivo.</summary>
     public FileStamp? Stamp { get; init; }
+
+    /// <summary>
+    /// Criação da pasta de primeiro nível em %TEMP%. A dos arquivos não serve: navegadores copiam para o perfil
+    /// arquivos com a data original, de anos atrás.
+    /// </summary>
+    public DateTimeOffset? FolderCreatedUtc { get; init; }
 }
 
 /// <summary>
@@ -40,6 +46,8 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
         var areas = context.CacheAreas.ToDictionary(a => a.Directory, StringComparer.OrdinalIgnoreCase);
         var items = new Dictionary<string, Accumulator>(StringComparer.OrdinalIgnoreCase);
 
+        var created = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+
         long measured = 0;
         await foreach (var ev in scanner.ScanAsync(new ScanRequest([.. areas.Keys], exclusions: discovery.Exclusions), cancellationToken).ConfigureAwait(false))
         {
@@ -48,6 +56,11 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
                 case FileFound { Entry: var entry } when Locate(entry.FullPath) is { } item:
                     item.Add(entry, policy.Evaluate(entry));
                     progress?.Report(++measured);
+                    break;
+                // Só anota a data: uma pasta vazia não vira item.
+                case DirectoryEntered { CreatedUtc: { Year: >= 1980 } date } d
+                    when Path.GetDirectoryName(d.Path) is { } parent && areas.TryGetValue(parent, out var area) && policy.IsTemporaryRule(area.RuleId):
+                    created[d.Path] = date;
                     break;
                 // Parte não lida: a pasta nunca é tratada como parada.
                 case IssueFound { Issue: { Kind: not (ScanIssueKind.LinkNotFollowed or ScanIssueKind.CloudDirectoryNotEntered) } issue }
@@ -58,7 +71,7 @@ public sealed class CacheMeasureStage(IFileSystemScanner scanner)
         }
         cancellationToken.ThrowIfCancellationRequested();
 
-        return [.. items.Values.Select(i => i.ToItem()).OrderByDescending(i => i.EligibleBytes).ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase)];
+        return [.. items.Select(i => i.Value.ToItem() with { FolderCreatedUtc = created.TryGetValue(i.Key, out var date) ? date : null }).OrderByDescending(i => i.EligibleBytes).ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase)];
 
         Accumulator? Locate(string path)
         {

@@ -88,7 +88,12 @@ public static class RecommendationEngine
         {
             ItemCategory.Temporary when facts.IsThrowawayProfile => "A ferramenta cria outro perfil quando precisa. Sessões abertas dentro deste se perdem.",
             ItemCategory.Temporary => "Programas criam novos arquivos temporários quando precisam.",
-            ItemCategory.Cache => $"{app} recria este conteúdo. Os primeiros acessos podem ficar mais lentos.",
+            ItemCategory.Cache => $"{app} recria este conteúdo. " + (facts.Verdict.CatalogRuleId switch
+            {
+                "npm" => "Ferramentas abertas pelo npx podem demorar mais para abrir ou precisar de internet, porque os pacotes são baixados de novo.",
+                "nuget" or "pip" => "A próxima instalação de pacotes precisa de internet, porque eles são baixados de novo.",
+                _ => "Os primeiros acessos podem ficar mais lentos.",
+            }),
             ItemCategory.Orphan => $"Se {app} ainda for usado, em versão portátil por exemplo, terá de recriar este conteúdo.",
             ItemCategory.Residue => facts.FileKind switch
             {

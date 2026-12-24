@@ -32,11 +32,15 @@ Analisador de armazenamento para Windows. Mostra o que ocupa espaço, explica ca
 - Arquivos duplicados, confirmados pelo conteúdo (SHA-256)
 - Arquivos volumosos e pastas sem atividade há muito tempo
 
+Cada recomendação diz se o espaço volta a ser ocupado depois. Os Resultados também somam o que está quase liberado, como o cache de um programa que estava aberto, e mostram em que ritmo os perfis descartáveis aparecem.
+
 ## IA opcional
 
 Para um item que você não reconhece, dá para perguntar a uma IA o que ele provavelmente é. Ela só explica: a recomendação, a confiança e a seleção continuam iguais, e ela não marca nem exclui nada.
 
 Serve um modelo no seu computador, pelo Ollama ou LM Studio, ou um serviço na nuvem com a sua chave de API. Se o texto pode sair da máquina, o WithK mostra exatamente o que vai enviar e espera a sua autorização, item por item. O conteúdo dos arquivos nunca é enviado.
+
+Se você já usa uma IA por assinatura, o WithK monta um texto com os itens recomendados para você copiar e colar nela. Ele não envia nada nem lê a resposta.
 
 ## Segurança
 
@@ -103,6 +107,7 @@ Para gerar o `WithK.exe`, siga o [roteiro de versão](docs/gerar-versao.md).
 - [Fase 11: testes, otimização e hardening](docs/fase-11-plano.md)
 - [Fase 12: build, empacotamento e distribuição](docs/fase-12-plano.md)
 - [Fase 13: IA opcional para explicar itens](docs/fase-13-plano.md)
+- [Fase 14: do diagnóstico à decisão](docs/fase-14-plano.md)
 
 </details>
 

@@ -6,7 +6,11 @@ namespace WithK.Application.Abstractions;
 public abstract record ScanEvent;
 
 /// <summary>A pasta começou a ser listada.</summary>
-public sealed record DirectoryEntered(string Path) : ScanEvent;
+public sealed record DirectoryEntered(string Path) : ScanEvent
+{
+    /// <summary>Criação da pasta, vinda da listagem da pasta de cima. Null nas raízes, que não são listadas.</summary>
+    public DateTimeOffset? CreatedUtc { get; init; }
+}
 
 public sealed record FileFound(FileEntry Entry) : ScanEvent;
 

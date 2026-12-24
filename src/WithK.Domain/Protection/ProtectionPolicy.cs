@@ -89,6 +89,10 @@ public sealed class ProtectionPolicy
     public bool IsUsedByProcess(string path) =>
         _dataDirectories.Any(d => PathScope.IsSameOrUnder(path, d) || PathScope.IsSameOrUnder(d, path));
 
+    /// <summary>Quem abriu o programa que usa exatamente esta pasta, ou null se não foi confirmado. Só para informar.</summary>
+    public string? OpenerOf(string path) =>
+        _system.Processes.FirstOrDefault(p => p.OpenedBy is not null && string.Equals(p.DataDirectory, path, StringComparison.OrdinalIgnoreCase))?.OpenedBy;
+
     /// <summary>Verdadeiro se existe área protegida, aplicação, processo ou pasta sincronizada em qualquer nível dentro da pasta.</summary>
     public bool ContainsProtectedArea(string directory) =>
         _areas.Select(a => a.Path)

@@ -8,13 +8,16 @@ using WithK.Domain.Risk;
 namespace WithK.App.ViewModels;
 
 /// <summary>Um grupo seguro, com a relação completa do que será marcado.</summary>
-public sealed partial class SafeGroupViewModel(string title, string description, IReadOnlyList<ResultItemViewModel> items) : ObservableObject
+public sealed partial class SafeGroupViewModel(string title, string description, IReadOnlyList<ResultItemViewModel> items, IReadOnlyList<string> notes) : ObservableObject
 {
     public string Title { get; } = title;
 
     public string Description { get; } = description;
 
     public IReadOnlyList<ResultItemViewModel> Items { get; } = items;
+
+    /// <summary>O que se sabe sobre a origem dos itens. Vazio na maioria dos grupos.</summary>
+    public IReadOnlyList<string> Notes { get; } = notes;
 
     public bool HasItems => Items.Count > 0;
 
@@ -27,12 +30,38 @@ public sealed partial class SafeGroupViewModel(string title, string description,
     public string ActionText => CanMark ? $"Marcar {Formatting.Count(Items.Count, "item", "itens")}" : "Já marcados";
 
     /// <summary>Pode rodar fora do thread da interface.</summary>
-    public static IReadOnlyList<SafeGroupViewModel> CreateAll(IReadOnlyList<ResultItemViewModel> items)
+    public static IReadOnlyList<SafeGroupViewModel> CreateAll(IReadOnlyList<ResultItemViewModel> items, ProfileGrowth growth)
     {
         var groups = SafeGroups.Of(items.Select(i => i.Item));
         var wanted = groups.SelectMany(g => g.Items).ToHashSet(ReferenceEqualityComparer.Instance);
         var byItem = items.Where(i => wanted.Contains(i.Item)).ToDictionary(i => (object)i.Item, ReferenceEqualityComparer.Instance);
-        return [.. groups.Select(g => new SafeGroupViewModel(TitleOf(g.Kind), DescriptionOf(g.Kind), [.. g.Items.Select(i => byItem[i])]))];
+        return [.. groups.Select(g => new SafeGroupViewModel(TitleOf(g.Kind), DescriptionOf(g.Kind), [.. g.Items.Select(i => byItem[i])],
+            g.Kind == SafeGroupKind.ThrowawayProfiles ? NotesOf(growth) : []))];
+    }
+
+    internal static IReadOnlyList<string> NotesOf(ProfileGrowth growth)
+    {
+        if (growth.Total == 0)
+            return [];
+        var notes = new List<string>
+        {
+            $"Ao todo há {Formatting.Count(growth.Total, "perfil", "perfis")} na pasta temporária, com {Formatting.Size(growth.Bytes)}, contando os recentes e os abertos.",
+        };
+        if (growth.LastWeek > 0)
+        {
+            notes.Add((growth.LastDay > 0
+                    ? $"{Formatting.Count(growth.LastDay, "surgiu", "surgiram")} nas últimas 24 horas e {Formatting.Count(growth.LastWeek)} nos últimos 7 dias"
+                    : $"{Formatting.Count(growth.LastWeek, "surgiu", "surgiram")} nos últimos 7 dias")
+                + $". Cada um ocupa cerca de {Formatting.Size(growth.AverageBytes)}.");
+        }
+        if (growth.Open > 0)
+        {
+            notes.Add(growth.Openers.Count == 0
+                ? $"{Formatting.Count(growth.Open, "está aberto", "estão abertos")} agora. Não foi possível identificar o programa que abriu."
+                : $"{Formatting.Count(growth.Open, "está aberto", "estão abertos")} agora. Quem abriu: {string.Join(", ", growth.Openers)}"
+                    + (growth.Unidentified > 0 ? $", e {Formatting.Count(growth.Unidentified, "não identificado", "não identificados")}." : "."));
+        }
+        return notes;
     }
 
     internal void Refresh()

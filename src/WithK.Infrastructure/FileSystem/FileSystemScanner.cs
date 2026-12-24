@@ -120,11 +120,11 @@ public sealed class FileSystemScanner : IFileSystemScanner
     {
         try
         {
-            await foreach (var dir in work.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            await foreach (var (dir, created) in work.Reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
                 try
                 {
-                    await ScanDirectoryAsync(dir, work, request, output, ct).ConfigureAwait(false);
+                    await ScanDirectoryAsync(dir, created, work, request, output, ct).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -139,10 +139,10 @@ public sealed class FileSystemScanner : IFileSystemScanner
         }
     }
 
-    private static async Task ScanDirectoryAsync(string dir, WorkQueue work, ScanRequest request, ChannelWriter<ScanEvent> output, CancellationToken ct)
+    private static async Task ScanDirectoryAsync(string dir, DateTimeOffset? created, WorkQueue work, ScanRequest request, ChannelWriter<ScanEvent> output, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        await WriteAsync(output, new DirectoryEntered(dir), ct).ConfigureAwait(false);
+        await WriteAsync(output, new DirectoryEntered(dir) { CreatedUtc = created }, ct).ConfigureAwait(false);
 
         IEnumerator<RawEntry>? listing = null;
         try
@@ -202,14 +202,14 @@ public sealed class FileSystemScanner : IFileSystemScanner
             return ValueTask.CompletedTask;
         if ((item.Attributes & FileAttributes.ReparsePoint) == 0)
         {
-            work.Enqueue(path);
+            work.Enqueue(path, item.CreatedUtc);
             return ValueTask.CompletedTask;
         }
 
         // Só pastas de sincronização em nuvem são listadas; junctions, symlinks e montagens nunca são seguidos.
         if (!IsCloudDirectory(path))
             return WriteAsync(output, new IssueFound(LinkIssue(path, item.Attributes)), ct);
-        work.Enqueue(path);
+        work.Enqueue(path, item.CreatedUtc);
         return WriteAsync(output, new CloudDirectoryEntered(path), ct);
     }
 
@@ -280,17 +280,17 @@ public sealed class FileSystemScanner : IFileSystemScanner
     /// <summary>Fila de pastas pendentes; termina quando a última pasta em andamento acaba sem gerar novas.</summary>
     private sealed class WorkQueue
     {
-        private readonly Channel<string> _channel = Channel.CreateUnbounded<string>();
+        private readonly Channel<(string Path, DateTimeOffset? CreatedUtc)> _channel = Channel.CreateUnbounded<(string, DateTimeOffset?)>();
         private int _pending;
 
-        public ChannelReader<string> Reader => _channel.Reader;
+        public ChannelReader<(string Path, DateTimeOffset? CreatedUtc)> Reader => _channel.Reader;
 
         public bool IsIdle => Volatile.Read(ref _pending) == 0;
 
-        public void Enqueue(string directory)
+        public void Enqueue(string directory, DateTimeOffset? createdUtc = null)
         {
             Interlocked.Increment(ref _pending);
-            _channel.Writer.TryWrite(directory);
+            _channel.Writer.TryWrite((directory, createdUtc));
         }
 
         public void Done()

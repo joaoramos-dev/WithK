@@ -10,7 +10,7 @@ using WithK.TestKit;
 namespace WithK.App.Tests;
 
 /// <summary>ViewModels reais sobre o computador fictício.</summary>
-internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileRevealer, IDriveSpaceProvider
+internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileRevealer, IDriveSpaceProvider, IClipboardWriter
 {
     public const long GB = 1024L * 1024 * 1024;
 
@@ -25,7 +25,7 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
         History = new HistoryViewModel(Removal, Purge, Quarantine);
         Assistant = new AssistantViewModel(Ai, Ai, Ai);
         Question = new QuestionViewModel(Assistant, Ai, new PrivateNames(["u"], "PC-TESTE"));
-        Results = new ResultsViewModel(Session, Selection, Removal, this, Question);
+        Results = new ResultsViewModel(Session, Selection, Removal, this, Question, new CopyListViewModel(this, new PrivateNames(["u"], "PC-TESTE")));
         Dashboard = new DashboardViewModel(Session, Results, Quarantine, this, System.Clock);
         Analysis = new AnalysisViewModel(System.CreateRunner(), Session, this, this, new AnalysisDefaults(SyntheticSystem.Profile), NullLogger<AnalysisViewModel>.Instance);
     }
@@ -66,7 +66,12 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
 
     public List<string> Revealed { get; } = [];
 
-    public void Publish(AnalysisReport report) => Session.Publish(report, PreparedItems.Create(report.Items));
+    /// <summary>Área de transferência fictícia: os testes nunca mexem na de quem usa o computador.</summary>
+    public List<string> Copied { get; } = [];
+
+    public bool ClipboardWorks { get; set; } = true;
+
+    public void Publish(AnalysisReport report) => Session.Publish(report, PreparedItems.Create(report));
 
     public bool IsElevated { get; set; }
 
@@ -90,6 +95,13 @@ internal sealed class TestShell : ILastAnalysisStore, IFolderPicker, IFileReveal
     AnalysisSummary? ILastAnalysisStore.Load() => Saved;
 
     void ILastAnalysisStore.Save(AnalysisSummary summary) => Saved = SaveFails ? throw new IOException("disco cheio") : summary;
+
+    bool IClipboardWriter.TryCopy(string text)
+    {
+        if (ClipboardWorks)
+            Copied.Add(text);
+        return ClipboardWorks;
+    }
 
     string? IFolderPicker.Pick(string title) => NextFolder;
 

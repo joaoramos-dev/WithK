@@ -40,6 +40,15 @@ public sealed partial class FilterOption<T>(T? value, string text, Action<Filter
     }
 }
 
+/// <summary>O que o painel ao lado da lista mostra quando não são os detalhes de um item.</summary>
+public enum ResultsPanel
+{
+    None,
+    Groups,
+    AlmostFree,
+    CopyList,
+}
+
 /// <summary>Lista dos itens da última análise, com a recomendação de cada um e o que o usuário marcou.</summary>
 public sealed partial class ResultsViewModel : PageViewModel
 {
@@ -49,6 +58,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     private IReadOnlyList<ResultItemViewModel> _all = [];
     private ItemCategory? _category;
     private RecommendedAction? _action;
+    private (int Count, long Bytes) _small;
     private bool _refreshing;
 
     [ObservableProperty]
@@ -62,9 +72,18 @@ public sealed partial class ResultsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(OnlyMarkedText))]
     private bool _onlyMarked;
 
-    /// <summary>O painel lateral mostra os grupos seguros no lugar dos detalhes.</summary>
+    /// <summary>Esconde o que volta a ocupar espaço, e o que não é recomendado.</summary>
     [ObservableProperty]
-    private bool _showGroups;
+    private bool _onlyGoneForGood;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SmallDuplicatesAction))]
+    private bool _showSmallDuplicates;
+
+    /// <summary>O painel lateral, no lugar dos detalhes.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGroups), nameof(ShowAlmostFree), nameof(ShowCopyList))]
+    private ResultsPanel _panel;
 
     [ObservableProperty]
     private IReadOnlyList<ResultItemViewModel> _items = [];
@@ -86,7 +105,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     private string _message = "";
 
-    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, RemovalViewModel removal, IFileRevealer revealer, QuestionViewModel question)
+    public ResultsViewModel(AnalysisSession session, SelectionViewModel selection, RemovalViewModel removal, IFileRevealer revealer, QuestionViewModel question, CopyListViewModel copyList)
         : base(PageKey.Results, "Resultados")
     {
         ArgumentNullException.ThrowIfNull(session);
@@ -96,6 +115,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         _removal = removal;
         _revealer = revealer;
         Question = question;
+        CopyList = copyList ?? throw new ArgumentNullException(nameof(copyList));
         Actions =
         [
             new(null, "Toda recomendação", ApplyAction, isSelected: true),
@@ -114,6 +134,28 @@ public sealed partial class ResultsViewModel : PageViewModel
     /// <summary>Pergunta à IA opcional sobre o item aberto. Nada daqui lê a resposta.</summary>
     public QuestionViewModel Question { get; }
 
+    /// <summary>Texto para colar em outra IA. Nada daqui usa a rede.</summary>
+    public CopyListViewModel CopyList { get; }
+
+    public bool ShowGroups => Panel == ResultsPanel.Groups;
+
+    public bool ShowAlmostFree => Panel == ResultsPanel.AlmostFree;
+
+    public bool ShowCopyList => Panel == ResultsPanel.CopyList;
+
+    public IReadOnlyList<AlmostFreeViewModel> AlmostFree => _session.Prepared.AlmostFree;
+
+    public string AlmostFreeText => $"Quase liberado: {Formatting.Size(_session.Prepared.AlmostFreeBytes)}";
+
+    /// <summary>Há duplicados pequenos nesta lista, visíveis ou recolhidos. Na busca e nos marcados tudo aparece.</summary>
+    public bool HasSmallDuplicates => _small.Count > 0;
+
+    public string SmallDuplicatesText => $"{Formatting.Count(_small.Count, "duplicado com menos de 1 MB", "duplicados com menos de 1 MB cada")}, {Formatting.Size(_small.Bytes)} ao todo. Melhor manter.";
+
+    public string SmallDuplicatesAction => ShowSmallDuplicates ? "Recolher" : "Mostrar";
+
+    private bool IsSearching => !string.IsNullOrWhiteSpace(Search);
+
     public event EventHandler? SearchFocusRequested;
 
     /// <summary>Verdadeiro até a página atender o pedido: ela pode ainda não existir.</summary>
@@ -127,7 +169,7 @@ public sealed partial class ResultsViewModel : PageViewModel
 
     public bool HasMessage => Message.Length > 0;
 
-    public bool IsEmpty => HasReport && Items.Count == 0;
+    public bool IsEmpty => HasReport && Items.Count == 0 && !HasSmallDuplicates;
 
     public string EmptyTitle => _session.Summary is null ? "Nenhuma análise ainda" : "A lista não fica gravada";
 
@@ -149,7 +191,7 @@ public sealed partial class ResultsViewModel : PageViewModel
         }
     }
 
-    public string ProtectedText => $"Mostrar protegidos e em uso ({Formatting.Count(_all.Count - _session.Prepared.Open.Count)})";
+    public string ProtectedText => $"Mostrar protegidos e em uso ({Formatting.Count(_all.Count - _session.Prepared.OpenCount)})";
 
     public string OnlyMarkedText => OnlyMarked ? "Ver todos" : "Ver marcados";
 
@@ -176,6 +218,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     public void ShowItem(ResultItemViewModel item)
     {
         ClearFilters();
+        ShowSmallDuplicates |= item.IsSmallDuplicate;
         Selected = Items.Contains(item) ? item : null;
     }
 
@@ -210,11 +253,22 @@ public sealed partial class ResultsViewModel : PageViewModel
     private void CloseDetails()
     {
         Selected = null;
-        ShowGroups = false;
+        Panel = ResultsPanel.None;
     }
 
     [RelayCommand]
-    private void OpenGroups() => ShowGroups = !ShowGroups;
+    private void OpenGroups() => Toggle(ResultsPanel.Groups);
+
+    [RelayCommand]
+    private void OpenAlmostFree() => Toggle(ResultsPanel.AlmostFree);
+
+    [RelayCommand]
+    private void OpenCopyList() => Toggle(ResultsPanel.CopyList);
+
+    private void Toggle(ResultsPanel panel) => Panel = Panel == panel ? ResultsPanel.None : panel;
+
+    [RelayCommand]
+    private void ToggleSmallDuplicates() => ShowSmallDuplicates = !ShowSmallDuplicates;
 
     [RelayCommand]
     private void ToggleOnlyMarked()
@@ -228,6 +282,7 @@ public sealed partial class ResultsViewModel : PageViewModel
     private void ClearFilters()
     {
         OnlyMarked = false;
+        OnlyGoneForGood = false;
         Search = "";
         Actions[0].IsSelected = true;
         Categories[0].IsSelected = true;
@@ -258,6 +313,15 @@ public sealed partial class ResultsViewModel : PageViewModel
 
     partial void OnShowProtectedChanged(bool value) => Refresh();
 
+    partial void OnShowSmallDuplicatesChanged(bool value) => Refresh();
+
+    partial void OnOnlyGoneForGoodChanged(bool value)
+    {
+        if (value)
+            OnlyMarked = false;
+        Refresh();
+    }
+
     partial void OnOnlyMarkedChanged(bool value) => Refresh();
 
     partial void OnSelectedChanged(ResultItemViewModel? value)
@@ -266,13 +330,18 @@ public sealed partial class ResultsViewModel : PageViewModel
         if (!_refreshing)
             Question.Show(value);
         if (value is not null)
-            ShowGroups = false;
+            Panel = ResultsPanel.None;
     }
 
-    partial void OnShowGroupsChanged(bool value)
+    partial void OnPanelChanged(ResultsPanel value)
     {
-        if (value)
+        if (value != ResultsPanel.None)
             Selected = null;
+        // O texto traz nomes de arquivos: só existe enquanto a prévia está aberta.
+        if (value == ResultsPanel.CopyList)
+            CopyList.Show(_all.Select(i => i.Item));
+        else
+            CopyList.Clear();
     }
 
     // Desmarcar não tira a linha da lista de marcados na hora: um clique errado pode ser desfeito ali mesmo.
@@ -288,7 +357,8 @@ public sealed partial class ResultsViewModel : PageViewModel
     {
         _all = _session.Items;
         _category = null;
-        ShowGroups = false;
+        Panel = ResultsPanel.None;
+        ShowSmallDuplicates = false;
         Categories =
         [
             new(null, "Tudo", ApplyCategory, isSelected: true),
@@ -298,6 +368,8 @@ public sealed partial class ResultsViewModel : PageViewModel
         Question.Clear();
         Refresh();
         OnPropertyChanged(nameof(HasReport));
+        OnPropertyChanged(nameof(AlmostFree));
+        OnPropertyChanged(nameof(AlmostFreeText));
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(ProtectedText));
@@ -305,13 +377,16 @@ public sealed partial class ResultsViewModel : PageViewModel
 
     private bool Matches(ResultItemViewModel i) => OnlyMarked
         ? i.IsMarked
-        : (ShowProtected || !i.IsBlocked)
+        : (ShowSmallDuplicates || IsSearching || !i.IsSmallDuplicate) && Passes(i);
+
+    private bool Passes(ResultItemViewModel i) => (ShowProtected || !i.IsBlocked)
+            && (!OnlyGoneForGood || i.Comeback == Comeback.No)
             && (_category is null || i.Item.Category == _category)
             && (_action is null || i.Action == _action)
             && i.Path.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Nenhum filtro e a ordem original: a lista já vem pronta da análise.</summary>
-    private bool IsUnfiltered => !OnlyMarked && !ShowProtected && _category is null && _action is null && Sort == ResultSort.Recommendation && Descending && string.IsNullOrWhiteSpace(Search);
+    private bool IsUnfiltered => !OnlyMarked && !OnlyGoneForGood && !ShowSmallDuplicates && !ShowProtected && _category is null && _action is null && Sort == ResultSort.Recommendation && Descending && !IsSearching;
 
     private void Refresh()
     {
@@ -335,9 +410,13 @@ public sealed partial class ResultsViewModel : PageViewModel
         Selected = selected is not null && Items.Contains(selected) ? selected : null;
         _refreshing = false;
         Question.Show(Selected);
+        _small = OnlyMarked || IsSearching ? default
+            : _all.Where(i => i.IsSmallDuplicate && Passes(i)).Aggregate(default((int Count, long Bytes)), (t, i) => (t.Count + 1, t.Bytes + i.Item.Facts.SizeBytes));
         OnPropertyChanged(nameof(CountText));
         OnPropertyChanged(nameof(TotalText));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(HasSmallDuplicates));
+        OnPropertyChanged(nameof(SmallDuplicatesText));
         OnPropertyChanged(nameof(HiddenMarksText));
     }
 }

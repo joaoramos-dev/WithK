@@ -47,6 +47,12 @@ public sealed record ItemFacts
     /// <summary>Atividade mais recente. Data inválida ou futura conta como recente.</summary>
     public required DateTimeOffset ActivityUtc { get; init; }
 
+    /// <summary>
+    /// Quando a pasta de primeiro nível em %TEMP% foi criada. Null nos outros itens ou se desconhecida. Só informa há
+    /// quanto tempo ela existe; não entra na classificação nem no risco.
+    /// </summary>
+    public DateTimeOffset? CreatedUtc { get; init; }
+
     /// <summary>Último acesso, só quando o volume o registra. Serve apenas para aumentar o risco.</summary>
     public DateTimeOffset? LastAccessUtc { get; init; }
 
@@ -72,6 +78,12 @@ public sealed record ItemFacts
 
     /// <summary>Um programa aberto declara usar a pasta.</summary>
     public bool FolderInUse { get; init; }
+
+    /// <summary>
+    /// Programa que abriu o navegador que usa esta pasta, só quando o Windows permitiu confirmar. Serve para informar;
+    /// não entra na classificação nem no risco.
+    /// </summary>
+    public string? OpenedBy { get; init; }
 
     /// <summary>A regra diz quais são os processos da aplicação. Sem isso, <see cref="OwnerRunning"/> falso não prova que ela está fechada.</summary>
     public bool OwnerProcessesKnown { get; init; }

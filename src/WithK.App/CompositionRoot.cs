@@ -39,6 +39,7 @@ public static class CompositionRoot
 
         services.AddSingleton<AnalysisSession>();
         services.AddSingleton<IFolderPicker, FolderPicker>();
+        services.AddSingleton<IClipboardWriter, ClipboardWriter>();
         services.AddSingleton(new AnalysisDefaults(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
         services.AddSingleton<SelectionViewModel>();
         services.AddSingleton<RemovalViewModel>();
@@ -47,6 +48,7 @@ public static class CompositionRoot
         services.AddSingleton<AssistantViewModel>();
         services.AddSingleton(PrivateNames.Current);
         services.AddSingleton<QuestionViewModel>();
+        services.AddSingleton<CopyListViewModel>();
         services.AddSingleton<ResultsViewModel>();
         services.AddSingleton<DashboardViewModel>();
         services.AddSingleton<AnalysisViewModel>();

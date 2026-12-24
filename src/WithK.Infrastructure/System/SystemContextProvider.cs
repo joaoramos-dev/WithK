@@ -140,6 +140,8 @@ public sealed class SystemContextProvider(IAppDataPaths appData, IClock clock) :
                     var arguments = NativeSystem.ProcessArguments(process.Id);
                     var (scripts, data) = ProcessArguments.Parse(arguments ?? []);
                     var found = new RunningProcess(process.ProcessName, path) { ArgumentsRead = arguments is not null, Scripts = scripts };
+                    if (data is not null && ThrowawayProfiles.IsBrowser(found.Name))
+                        found = found with { OpenedBy = ReadOpener(process) };
                     // TEMP costuma vir em nome curto (8.3); o scanner só vê o caminho real. Guarda os dois.
                     result.UnionWith(WithRealPath(data).Select(d => found with { DataDirectory = d }));
                 }
@@ -152,6 +154,33 @@ public sealed class SystemContextProvider(IAppDataPaths appData, IClock clock) :
         if (hidden > 0)
             gaps.Add($"{hidden} processo(s) sem caminho de executável legível.");
         return [.. result];
+    }
+
+    /// <summary>
+    /// Quem abriu o navegador. O Windows reaproveita números de processo, então só vale quem começou antes dele: um
+    /// processo que recebeu o número depois não pode ser a origem.
+    /// </summary>
+    internal static string? ReadOpener(Process process)
+    {
+        try
+        {
+            if (NativeSystem.ParentProcessId(process.Id) is not (> 4 and var id))
+                return null;
+            var started = process.StartTime;
+            using var parent = Process.GetProcessById(id);
+            // As partes do próprio navegador informam a mesma pasta: a origem é a do processo principal.
+            if (parent.StartTime > started || ThrowawayProfiles.IsBrowser(parent.ProcessName))
+                return null;
+            var name = NativeSystem.ProcessArguments(id) is { } arguments && ProcessArguments.Package(arguments) is { } package ? package : parent.ProcessName;
+            // De novo, depois de ler: o número pode ter mudado de dono no meio.
+            using var still = Process.GetProcessById(id);
+            return still.StartTime > started ? null : name;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or ArgumentException or NotSupportedException)
+        {
+            // Um dos dois terminou durante a leitura, ou o Windows negou o acesso.
+            return null;
+        }
     }
 
     /// <summary>Provedores fora da Cloud Files API: Dropbox (info.json) e pastas usuais do Google Drive e iCloud.</summary>

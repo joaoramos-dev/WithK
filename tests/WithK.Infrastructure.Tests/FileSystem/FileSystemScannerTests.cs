@@ -29,9 +29,13 @@ public class FileSystemScannerTests(ITestOutputHelper output)
         s.File(@"a\um.bin", sizeBytes: 1234, ageDays: 10);
         s.File(@"a\b\dois.txt", sizeBytes: 5, ageDays: 3);
         s.Dir("vazia");
+        Directory.SetCreationTimeUtc(s.PathOf("vazia"), s.Now.AddDays(-4).UtcDateTime);
 
         var events = await ScanAll(new ScanRequest([s.Root]));
 
+        // A raiz não aparece em nenhuma listagem; as outras trazem a data da própria pasta.
+        Assert.Null(events.OfType<DirectoryEntered>().Single(d => d.Path == s.Root).CreatedUtc);
+        Assert.Equal(s.Now.AddDays(-4), events.OfType<DirectoryEntered>().Single(d => d.Path == s.PathOf("vazia")).CreatedUtc);
         var files = Files(events).ToDictionary(f => f.Name);
         Assert.Equal(2, files.Count);
         Assert.Equal(1234, files["um.bin"].Length);

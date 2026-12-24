@@ -72,6 +72,13 @@ public static class Formatting
         _ => "Não mexer",
     };
 
+    public static string Name(Comeback comeback) => comeback switch
+    {
+        Comeback.No => "Não volta",
+        Comeback.WithUse => "Volta com o uso",
+        _ => "Volta se a ferramenta continuar em uso",
+    };
+
     public static string Name(OperationStatus status) => status switch
     {
         OperationStatus.Completed => "Concluída",

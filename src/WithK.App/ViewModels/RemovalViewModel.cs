@@ -394,7 +394,7 @@ public sealed partial class RemovalViewModel : PageViewModel, IDisposable
         var (updated, items) = await Task.Run(() =>
         {
             var left = report.Without(touched);
-            return (left, PreparedItems.Create(left.Items));
+            return (left, PreparedItems.Create(left));
         });
         _session.Publish(updated, items);
         try

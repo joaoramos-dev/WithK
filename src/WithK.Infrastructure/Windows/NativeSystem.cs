@@ -14,6 +14,7 @@ internal static partial class NativeSystem
     private const uint ShareAll = 0x7;
     private const uint OpenExisting = 3;
     private const uint FlagsBackupNoRecall = 0x0200_0000 | 0x0010_0000;
+    private const int ProcessBasicInformation = 0;
     private const int ProcessCommandLineInformation = 60;
     private const int MaxPathChars = 32_768;
 
@@ -74,6 +75,20 @@ internal static partial class NativeSystem
                 LocalFree(arguments);
             }
         }
+    }
+
+    /// <summary>
+    /// Processo que criou este, ou null se o Windows negar o acesso. O número pode já ser de outro programa: quem usa
+    /// precisa conferir se ele começou antes.
+    /// </summary>
+    internal static unsafe int? ParentProcessId(int processId)
+    {
+        using var handle = OpenProcess(ProcessQueryLimitedInformation, false, processId);
+        if (handle.IsInvalid)
+            return null;
+        // PROCESS_BASIC_INFORMATION: seis campos do tamanho de um ponteiro; o último é o processo de origem.
+        var information = stackalloc nint[6];
+        return NtQueryInformationProcess(handle, ProcessBasicInformation, (byte*)information, 6 * sizeof(nint), out _) == 0 ? (int)information[5] : null;
     }
 
     /// <summary>

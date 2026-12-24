@@ -14,6 +14,26 @@ Baixe o `WithK.exe` em [Releases](https://github.com/joaoramos-dev/WithK/release
 - **Atalho.** Clique com o botão direito no `WithK.exe` e fixe-o em Iniciar ou na barra de tarefas.
 - **Uma janela só.** Abrir de novo traz para a frente a que já está aberta.
 
+## Decidir o que vale a pena
+
+Em **Resultados**, quatro informações ajudam a escolher. Nenhuma marca itens nem muda a recomendação.
+
+- **Se o espaço volta.** Cada item recomendado diz "Não volta", "Volta com o uso" ou "Pode voltar", que é o caso de uma ferramenta que você continua usando. O filtro **Só o que não volta** mostra apenas os primeiros.
+- **Quase liberado.** Soma o que ficou de fora só porque um programa estava aberto ou porque o item é recente demais. Feche o programa ou espere, e analise de novo. A nova análise confere tudo outra vez e pode chegar a outro resultado.
+- **Ritmo dos perfis descartáveis.** Em **Grupos seguros**, mostra quantos surgiram em 24 horas e em 7 dias. Se um navegador está usando um deles, mostra também o programa que o abriu, quando o Windows permite confirmar.
+- **Duplicados pequenos.** Os que têm menos de 1 MB e devem ficar aparecem em uma linha só. **Mostrar** abre todos.
+
+## Copiar a lista para a sua IA
+
+Serve para quem já usa uma IA por assinatura, no navegador ou em um aplicativo. Não precisa de chave, e a IA opcional pode ficar desligada.
+
+1. Em **Resultados**, clique em **Copiar para a sua IA…** e leia o texto.
+2. Clique em **Copiar** e cole na sua IA.
+
+O texto tem só os itens recomendados, com caminho, tamanho, data, evidências e riscos. O nome do usuário e o do computador são trocados, mas o nome de um arquivo ou de uma pasta ainda pode revelar algo pessoal. O conteúdo dos arquivos nunca entra.
+
+O WithK não envia o texto e não lê a resposta. Ele também pede ao Windows que não guarde o texto no histórico da área de transferência nem o mande a outros aparelhos. Outros programas que guardam o que você copia podem ignorar esse pedido.
+
 ## IA opcional
 
 A IA explica o que um item provavelmente é e o que conferir antes de decidir. Ela vem desligada. Pode errar, e nada no WithK muda com a resposta.
@@ -28,7 +48,7 @@ A IA explica o que um item provavelmente é e o que conferir antes de decidir. E
    | Claude | Chave de API do Claude Console | Sim, para a Anthropic. O uso é cobrado lá. |
    | Outro serviço | Endereço `https` compatível com o da OpenAI e a chave | Sim, para o endereço informado. |
 
-   Planos de assinatura, como Claude Pro ou ChatGPT Plus, não servem: é preciso uma chave de API.
+   Planos de assinatura, como Claude Pro ou ChatGPT Plus, não servem aqui: é preciso uma chave de API. Com um plano, use [a cópia da lista](#copiar-a-lista-para-a-sua-ia).
 3. Escolha o modelo e clique em **Testar**, que envia um item inventado.
 4. Em **Resultados**, abra um item e clique em **Perguntar à IA**. Se o texto pode sair do computador, leia o que será enviado e clique em **Enviar** ou **Não enviar**.
 

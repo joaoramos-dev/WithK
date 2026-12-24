@@ -71,6 +71,48 @@ public class SystemContextProviderTests
         Assert.Equal(expected, ProcessArguments.Parse(["navegador.exe", .. arguments]).DataDirectory);
 
     [Theory]
+    [InlineData("ferramenta", @"C:\n\_npx\1\node_modules\ferramenta\dist\index.js")]
+    [InlineData("ferramenta", "--inspect", "C:/p/node_modules/outra/node_modules/ferramenta/cli.mjs", @"C:\x\node_modules\depois\a.js")]
+    [InlineData("@time/ferramenta", @"C:\p\node_modules\@time\ferramenta\cli.js")]
+    [InlineData(null, @"C:\Users\u\projeto secreto\servidor.js")]
+    [InlineData("ferramenta", @"C:\n\_npx\1\node_modules\.bin\\..\ferramenta\dist\index.js")]
+    [InlineData(null, @"C:\p\node_modules\.bin\ferramenta\a.js")]
+    [InlineData(null, @"C:\p\node_modules\solto.js")]
+    [InlineData(null, @"C:\p\node_modules\nome com espaço\a.js")]
+    [InlineData(null, "--senha=segredo")]
+    [InlineData(null)]
+    public void Finds_the_package_that_a_script_belongs_to(string? expected, params string[] arguments) =>
+        Assert.Equal(expected, ProcessArguments.Package(["node.exe", .. arguments]));
+
+    [Fact]
+    public void Origin_is_the_real_parent_and_unknown_after_it_ends()
+    {
+        // cmd (origem) abre outro cmd, que fica no lugar do navegador.
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /k cmd /d /k") { RedirectStandardInput = true, RedirectStandardOutput = true, CreateNoWindow = true };
+        using var parent = System.Diagnostics.Process.Start(start)!;
+        System.Diagnostics.Process? child = null;
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => (child = ChildOf(parent.Id)) is not null, 10_000));
+            Assert.Equal("cmd", SystemContextProvider.ReadOpener(child!));
+            Assert.Equal(Environment.ProcessId, NativeSystem.ParentProcessId(parent.Id));
+            parent.Kill(); // só a origem
+            parent.WaitForExit(10_000);
+            Assert.Null(SystemContextProvider.ReadOpener(child!));
+        }
+        finally
+        {
+            foreach (var p in new[] { child, parent }.OfType<System.Diagnostics.Process>().Where(p => !p.HasExited))
+                p.Kill();
+            child?.Dispose();
+        }
+        Assert.Null(NativeSystem.ParentProcessId(-1));
+
+        static System.Diagnostics.Process? ChildOf(int id) =>
+            System.Diagnostics.Process.GetProcessesByName("cmd").FirstOrDefault(p => NativeSystem.ParentProcessId(p.Id) == id);
+    }
+
+    [Theory]
     [InlineData(@"""C:\Apps\Meu App\un.exe"" /S", @"C:\Apps\Meu App\un.exe")]
     [InlineData(@"C:\Apps\Meu App\un.exe /S", @"C:\Apps\Meu App\un.exe")]
     [InlineData(@"C:\Apps\app.exe,0", @"C:\Apps\app.exe")]
