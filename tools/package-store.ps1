@@ -62,7 +62,8 @@ function Save-Icon([string] $Path, [int] $Size, [double] $Part = 1) {
     $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
     $bitmap.Dispose()
 }
-foreach ($scale in 100, 125, 150, 200, 400) {
+# A certificação recusa imagens de 200 KB ou mais. Acima de 200%, o Windows amplia.
+foreach ($scale in 100, 125, 150, 200) {
     Save-Icon "$layout\Assets\StoreLogo.scale-$scale.png" ([int][Math]::Ceiling(50 * $scale / 100))
     Save-Icon "$layout\Assets\Square44x44Logo.scale-$scale.png" (44 * $scale / 100)
     Save-Icon "$layout\Assets\Square150x150Logo.scale-$scale.png" ([int][Math]::Ceiling(150 * $scale / 100)) 0.67
@@ -70,6 +71,8 @@ foreach ($scale in 100, 125, 150, 200, 400) {
 foreach ($size in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
     foreach ($form in '', '_altform-unplated', '_altform-lightunplated') { Save-Icon "$layout\Assets\Square44x44Logo.targetsize-$size$form.png" $size }
 }
+$large = Get-ChildItem "$layout\Assets" | Where-Object Length -ge 200KB
+if ($large) { throw "Imagens grandes demais para a loja: $($large.Name -join ', ')" }
 # O ícone da página da loja é enviado à parte.
 Save-Icon (Join-Path $Output 'icone-da-loja-300.png') 300
 $master.Dispose()

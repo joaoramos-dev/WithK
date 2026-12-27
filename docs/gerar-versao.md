@@ -29,6 +29,10 @@
 
 Para experimentar sem os testes e com mudanças pendentes, use `.\release.ps1 -Preview`, que grava em `artifacts\preview`. Não distribua esse arquivo.
 
+## Pacote da Microsoft Store
+
+A mesma marca também prova o pacote da loja em máquinas do GitHub ([loja.yml](../.github/workflows/loja.yml)). Se `store/identity.json` estiver preenchido, a execução guarda o artefato **WithK-loja**, pronto para enviar. O envio é manual e está em [loja.md](loja.md). Uma falha nessa parte não impede o rascunho do `WithK.exe`, mas o pacote não pode ser enviado.
+
 ## Assinatura digital
 
 As versões ainda não são assinadas. O caminho está no [plano da Fase 15](fase-15-plano.md), e a situação atual, na [política de assinatura](assinatura.md). A chave e a senha nunca entram no repositório.

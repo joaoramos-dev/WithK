@@ -1,6 +1,6 @@
 # Fase 16: Microsoft Store
 
-Status: **Parte 1 concluída, e um dos dois tipos de pacote passou**. A Parte 2 aguarda aprovação. Os [resultados](#resultados-da-parte-1) estão no fim.
+Status: **minha parte da Parte 2 está pronta**. Falta criar a conta, reservar o nome e enviar, no [passo a passo](loja.md). Os resultados da [Parte 1](#resultados-da-parte-1) e da [Parte 2](#resultados-da-parte-2) estão no fim.
 
 ## Objetivo
 
@@ -105,7 +105,7 @@ Medidos em 27/12/2026, no Windows Server 2025 (10.0.26100) do GitHub, com o cód
 | Abrir, manter uma janela e fechar | não se aplica | passou | passou |
 | Ler os programas instalados e a chave da IA | passou | passou | passou |
 
-O `win32App` cumpre o critério. A equipe do MSIX confirma o motivo: esse tipo não desvia gravações. Ele só pede `runFullTrust`, exigida de qualquer programa de área de trabalho, e o Windows 10 versão 2004 ou mais novo.
+O `win32App` cumpre o critério. A equipe do MSIX confirma o motivo: esse tipo não desvia gravações. Ele só pede `runFullTrust`, exigida de qualquer programa de área de trabalho. A Parte 2 mostrou que isso não vale para o Windows 10.
 
 O `packagedClassicApp` está descartado. Nele, os arquivos de `AppData` chegaram à quarentena, mas o Windows informou outro caminho. O WithK trata isso como local inesperado e pararia no primeiro arquivo. Nenhum se perdeu: depois de desinstalar, o programa comum viu os 24 que restavam na quarentena e devolveu os 14 que faltava testar, mesmo sem os registros do pacote.
 
@@ -119,3 +119,26 @@ A geração precisa recusar qualquer pacote que não seja `win32App` e repetir e
 - Windows 10 e Windows 11 de uso comum. A máquina do GitHub é um servidor, com conta de administrador.
 - Uma remoção completa pelas telas do WithK empacotado. A prova usou um programa auxiliar com os mesmos componentes.
 - Unidades além de `C:`.
+
+## Resultados da Parte 2
+
+Medidos em 27/12/2026.
+
+| Conferência | Windows Server 2025 (26100) | Windows 11 Enterprise, ARM64 (26200) |
+|---|---|---|
+| Sem pacote, como controle: 32 arquivos em 8 lugares | 0 falhas | 0 falhas |
+| Pacote da loja: os mesmos 32 arquivos, janelas e desinstalação | 0 falhas | 0 falhas |
+| Teste de certificação da Microsoft (`appcert`) | aprovado | não disponível |
+
+### Desvios e observações
+
+- **O Windows 10 ficou de fora.** O `makeappx` do SDK 19041 recusa um pacote `win32App` sem a permissão restrita `unvirtualizedResources`, e a orientação da Microsoft para esse tipo também a cita. O SDK 26100 aceita. A versão mínima passou a ser a 26100, o Windows 11 24H2, a mais antiga em que a prova foi feita.
+- **O pacote é montado no GitHub.** Este computador só tem o SDK 19041.
+- O `appcert` reprovou dois itens opcionais. Uma imagem passava de 200 KB, e foi retirada. O outro avisa que o programa pode abrir outros processos, o que só importa no Windows em modo S. O WithK usa isso para mostrar um arquivo no Explorador.
+- A prova virou parte permanente da geração de versões ([loja.yml](../.github/workflows/loja.yml)). Um teste e o `tools/package-store.ps1` recusam outro tipo de pacote.
+
+### Não verificado
+
+- A decisão da Microsoft sobre o tipo do pacote e sobre o aviso de respostas da IA.
+- Uma remoção completa pelas telas do WithK empacotado, com uma conta comum. O [passo a passo](loja.md#3-enviar-para-poucas-pessoas-primeiro) pede essa conferência antes de abrir ao público.
+- A execução completa do `versao.yml`, que só a próxima versão mostra.
