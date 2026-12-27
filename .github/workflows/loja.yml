@@ -1,0 +1,122 @@
+# Monta o pacote da Microsoft Store e prova que ele move e devolve arquivos. Não envia nada à loja e não usa segredos.
+name: Pacote da loja
+
+on:
+  push:
+    branches: [prova-loja-2]
+    paths:
+      - store/**
+      - tools/*-store.ps1
+      - tests/WithK.StoreProbe/**
+      - src/WithK.Infrastructure/Cleanup/**
+      - src/WithK.Infrastructure/Windows/**
+      - src/WithK.Application/Cleanup/**
+      - .github/workflows/loja.yml
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      artefato:
+        description: Artefato com o WithK.exe já testado. Vazio gera um de teste.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  WITHK_SKIP_DEV_ENV: '1'
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  preparar:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Gerar o WithK.exe de teste
+        if: inputs.artefato == ''
+        shell: powershell
+        run: |
+          $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\withk").FullName
+          .\release.ps1 -Preview
+          Move-Item artifacts\preview artifacts\exe
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.artefato != ''
+        with:
+          name: ${{ inputs.artefato }}
+          path: artifacts/exe
+      - name: Gerar o programa da prova
+        shell: powershell
+        run: |
+          dotnet publish tests\WithK.StoreProbe\WithK.StoreProbe.csproj -c Release -r win-x64 --self-contained true -o artifacts\probe --nologo -v q
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prova-da-loja
+          path: |
+            artifacts/exe
+            artifacts/probe
+          if-no-files-found: error
+          retention-days: 1
+
+  provar:
+    needs: preparar
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-11-arm é o Windows 11 comum. O WithK roda nele por emulação.
+        maquina: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prova-da-loja
+          path: artifacts
+      - name: Provar
+        shell: powershell
+        run: .\tools\test-store.ps1 -Exe artifacts\exe\WithK.exe -Probe artifacts\probe
+      - name: Certificar
+        shell: powershell
+        run: .\.github\certificar.ps1
+
+  # Só existe pacote para enviar depois da prova e de reservar o nome na loja.
+  pacote:
+    needs: provar
+    if: inputs.artefato != ''
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artefato }}
+          path: artifacts/exe
+      - name: Montar o pacote
+        id: montar
+        shell: powershell
+        run: |
+          if (-not (Get-Content store\identity.json -Raw | ConvertFrom-Json).reserved) {
+            Write-Output '::notice::O nome ainda não foi reservado na loja; nenhum pacote foi montado para envio.'
+            exit 0
+          }
+          .\tools\package-store.ps1 -Exe artifacts\exe\WithK.exe -Output artifacts\store
+          'pronto=sim' | Out-File $env:GITHUB_OUTPUT -Append -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.montar.outputs.pronto == 'sim'
+        with:
+          name: WithK-loja
+          path: artifacts/store
+          if-no-files-found: error
+          retention-days: 30

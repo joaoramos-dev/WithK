@@ -73,3 +73,12 @@ jobs:
           sha256sum -c WithK.exe.sha256
           gh release create "$GITHUB_REF_NAME" WithK.exe WithK.exe.sha256 THIRD-PARTY-NOTICES.txt \
             --draft --verify-tag --title "WithK ${GITHUB_REF_NAME#v}" --notes "Escreva as novidades antes de publicar."
+
+  # Independente do rascunho: um problema no pacote da loja não segura o WithK.exe.
+  loja:
+    needs: gerar
+    permissions:
+      contents: read
+    uses: ./.github/workflows/loja.yml
+    with:
+      artefato: WithK

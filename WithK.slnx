@@ -14,6 +14,7 @@
     <Project Path="tests/WithK.CrashHost/WithK.CrashHost.csproj" />
     <Project Path="tests/WithK.Domain.Tests/WithK.Domain.Tests.csproj" />
     <Project Path="tests/WithK.Infrastructure.Tests/WithK.Infrastructure.Tests.csproj" />
+    <Project Path="tests/WithK.StoreProbe/WithK.StoreProbe.csproj" />
     <Project Path="tests/WithK.TestKit/WithK.TestKit.csproj" />
   </Folder>
 </Solution>

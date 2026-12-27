@@ -22,4 +22,8 @@
     <ProjectReference Include="..\WithK.TestKit\WithK.TestKit.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\store\AppxManifest.xml" Link="AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
