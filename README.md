@@ -55,7 +55,7 @@ Quem já usa uma IA por assinatura pode copiar um texto pronto com os itens reco
 - Toda operação fica registrada no Histórico.
 - Funciona sem internet e não pede administrador. Só usa a rede se você ligar a [IA opcional](docs/uso.md#ia-opcional), que vem desligada.
 
-Confiança indica a força das evidências, não garantia de segurança. Confira a lista antes de confirmar. Os detalhes estão na [revisão de segurança](docs/fase-11-seguranca.md) e na [política de privacidade](docs/privacidade.md).
+Confiança indica a força das evidências, não garantia de segurança. Confira a lista antes de confirmar. Os detalhes estão na [revisão de segurança](docs/fase-11-seguranca.md) e na [política de privacidade](docs/privacidade.md). Para avisar sobre uma falha, veja [SECURITY.md](SECURITY.md).
 
 ## Instalação
 
